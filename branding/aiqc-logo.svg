@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Camera AIQC</title>
+  <desc id="desc">Original gold camera lens mark with an abstract dragon sweep on a deep navy background.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a6"/><stop offset=".38" stop-color="#f4bd45"/><stop offset=".72" stop-color="#b87319"/><stop offset="1" stop-color="#ffe18a"/></linearGradient>
+    <radialGradient id="lens"><stop stop-color="#071b35"/><stop offset=".48" stop-color="#14618b"/><stop offset=".72" stop-color="#071329"/><stop offset="1" stop-color="#d69b31"/></radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" rx="100" fill="#080d19"/>
+  <rect x="18" y="18" width="476" height="476" rx="84" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <circle cx="256" cy="244" r="151" fill="#10192b" stroke="url(#gold)" stroke-width="13"/>
+  <circle cx="256" cy="244" r="119" fill="url(#lens)" stroke="#f3c45e" stroke-width="5"/>
+  <circle cx="256" cy="244" r="75" fill="none" stroke="#64c8ef" stroke-width="7" opacity=".85"/>
+  <circle cx="256" cy="244" r="40" fill="#07101f" stroke="#f5d47a" stroke-width="5"/>
+  <circle cx="238" cy="222" r="13" fill="#fff" opacity=".75"/>
+  <path d="M98 177 C116 112 174 68 245 73 C212 88 197 106 191 129 C229 99 273 99 304 119 C279 119 259 130 249 147 C296 128 341 146 358 180 C327 161 300 164 281 181 C328 181 362 214 363 251 C343 224 315 214 290 221" fill="none" stroke="url(#gold)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+  <path d="M152 410 H360" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+  <text x="256" y="463" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="800" letter-spacing="7" fill="url(#gold)">AIQC</text>
+</svg>
