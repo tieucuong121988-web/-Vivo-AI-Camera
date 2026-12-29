@@ -1,49 +1,51 @@
-# AI CAMERA PRO — Repository Structure
-This is the target layout. The repository currently contains an earlier Vivo AI Camera source ZIP and Gradle metadata; the Android app module must be restored and verified before this tree can be called buildable.
+# AI CAMERA PRO — Dual-Platform Repository Structure
+Target layout for iOS 14+ and Android 14+. Existing repository currently contains an older Android source archive and Gradle metadata; app targets still need to be restored/created and build-verified.
 
 ```text
 AI-CAMERA-PRO/
-├── app/
-├── core/
-│   ├── common/
-│   ├── designsystem/
-│   ├── media/
-│   ├── camera/
-│   ├── ai/
-│   └── network/
-├── feature/
-│   ├── camera/
-│   ├── photo/
-│   ├── video/
-│   ├── gallery/
-│   ├── settings/
-│   ├── account/       # later
-│   └── billing/       # later
+├── android/
+│   ├── app/
+│   ├── core/{common,designsystem,media,camera,ai,network}/
+│   └── feature/{camera,photo,video,gallery,settings,account,billing}/
+├── ios/
+│   ├── AICameraPro.xcodeproj/
+│   ├── App/
+│   ├── DesignSystem/
+│   ├── CameraKit/
+│   ├── MediaKit/
+│   ├── AIKit/
+│   ├── PhotoStudio/
+│   ├── VideoStudio/
+│   └── SharedNetworking/
+├── shared/
+│   ├── api-schema/
+│   ├── edit-recipes/
+│   ├── model-cards/
+│   └── design-tokens/
 ├── backend/
 │   ├── api/
 │   ├── providers/
 │   ├── metering/
 │   └── deployment/
-├── model-cards/
 ├── docs/
-├── gradle/
-│   └── libs.versions.toml
 ├── .github/workflows/
-├── settings.gradle
-├── build.gradle
 └── README.md
 ```
 
-## Package identity
-Proposed namespace: `com.aicamerapro.android`. Keep the application ID stable after public release.
+## Platform identity
+- Android application ID/namespace: `com.aicamerapro.android` (proposed).
+- iOS bundle identifier: `com.aicamerapro.ios` (proposed).
+- Minimum deployment: Android API 34; iOS 14.0.
+- Do not change published identifiers after store release without an explicit migration plan.
 
-## Module introduction order
-1. Restore a complete :app module from the existing source archive.
-2. Validate camera capture and lifecycle tests.
-3. Extract :core:media and :core:camera.
-4. Add :feature:photo and :core:ai.
-5. Add :feature:video and export tests.
-6. Add :core:network and backend integration after local-first MVP works.
+## Build order
+1. Recover Android source and produce a reproducible Android debug build.
+2. Create iOS Xcode project and simulator CI build with deployment target 14.0.
+3. Define and test shared edit-recipe and AI task API contracts.
+4. Implement camera and media library flows on both platforms.
+5. Implement Photo Studio, then Video Studio, with per-platform renderers.
+6. Add backend cloud AI only after local workflows and consent UX are verified.
+7. Add account and native in-app purchases in a later commercial phase.
 
 ## Repository hygiene
-Never commit provider keys, signing keys, user media, generated build outputs, or model binaries without license review. Use documented model versions, integrity hashes and licenses. Use synthetic or licensed test media.
+Never commit provider keys, signing keys, user media or unlicensed model binaries. Keep Android and Apple signing materials in protected CI secrets. Model files require license review, versioning and integrity hashes.
