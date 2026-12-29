@@ -24,9 +24,12 @@ Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. I
 - [Target repository structure](docs/PROJECT_STRUCTURE.md)
 - [Development roadmap](docs/DEVELOPMENT_ROADMAP.md)
 - [Privacy and security baseline](docs/PRIVACY_SECURITY.md)
+- [Camera AIQC visual design system](docs/AIQC_DESIGN_SYSTEM.md)
+- [AIQC Intelligence / AI Studio specification](docs/AIQC_AI_STUDIO_SPEC.md)
+- [Original AIQC vector brand mark](branding/aiqc-logo.svg)
 
 ## Repository status — important
-This repository originated as an earlier Vivo AI Camera Android project and currently contains an older source archive and Gradle metadata. It does not yet contain a verified complete Android application module or an iOS Xcode project. Product documentation and branding are not evidence that either app is complete.
+This repository originated as an earlier Vivo AI Camera Android project and currently contains an older source archive and Gradle metadata. The legacy Android source is packaged in `Vivo_AI_Camera_Android15_v1.1_Source.zip` and has produced a successful debug build in GitHub Actions. The generated APK has not yet been validated on a physical device or audited against the new Camera AIQC feature specification. An iOS Xcode project is not yet verified. Product documentation and branding are not evidence that either app is complete.
 
 The Android CI workflow is being repaired to install supported SDK packages directly, inspect the extracted archive, build the Android module and publish a debug APK only if the build succeeds. iOS requires a separate Xcode project and macOS CI runner.
 
