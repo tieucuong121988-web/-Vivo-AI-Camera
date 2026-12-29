@@ -1,4 +1,4 @@
-# AI CAMERA PRO — Technical Architecture
+# Camera AIQC — Technical Architecture
 Version 1.1 | Native dual-platform clients, shared cloud services
 
 ## 1. Platform decision
