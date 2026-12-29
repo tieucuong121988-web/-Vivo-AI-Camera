@@ -1,15 +1,15 @@
-# AI CAMERA PRO
+# Camera AIQC
 
 **Smart Camera · AI Photo Studio · AI Video Studio**
 
-AI CAMERA PRO is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend after explicit user consent.
+Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend after explicit user consent.
 
 ## Approved product direction
-- Brand: AI CAMERA PRO
+- Brand: Camera AIQC
 - Platforms: iOS 14+ and Android 14+
 - Android: Kotlin, Jetpack Compose, CameraX, Media3, ML Kit/LiteRT where supported
 - iOS: Swift, SwiftUI/UIKit, AVFoundation, Core ML/Vision
-- Shared services: backend API, AI task contracts, account, entitlements, usage metering and cloud providers
+- Shared services: backend API, AI task contracts and optional cloud providers; no mandatory subscription or usage-credit purchase.
 - First physical Android test device: Vivo V29e 5G, Android 15
 - iOS validation devices: iPhone devices capable of running iOS 14+, to be selected for the test matrix
 
