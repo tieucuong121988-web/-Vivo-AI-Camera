@@ -1,4 +1,4 @@
-# AI CAMERA PRO — Dual-Platform Development Roadmap
+# Camera AIQC — Dual-Platform Development Roadmap
 Version 1.1 | iOS 14+ and Android 14+
 
 ## Phase 0 — Repository recovery and dual build baseline
@@ -43,8 +43,8 @@ Version 1.1 | iOS 14+ and Android 14+
 **Exit gate:** security/privacy review and end-to-end tests from both clients.
 
 ## Phase 6 — Commercial release
-- Shared account and entitlement model.
-- Google Play Billing on Android and StoreKit on iOS.
+- Validate one-time store purchase entitlements; no subscription or mandatory credits.
+- One-time paid app distribution through Google Play and the App Store; no subscription products.
 - Terms, privacy policy, support and deletion workflows.
 - Android closed testing and iOS TestFlight testing; then staged store releases.
 **Exit gate:** billing/policy tests, secure signing, crash monitoring and rollback plan.
