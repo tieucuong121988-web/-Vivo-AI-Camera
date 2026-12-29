@@ -2,10 +2,15 @@
 
 **Smart Camera · AI Photo Studio · AI Video Studio**
 
-Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend after explicit user consent.
+Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend only after explicit user consent.
+
+## Brand and ownership direction
+- Product brand: **Camera AIQC**
+- Founder / brand originator: **Lâm Quốc Cường**
+- Product principle: one-time paid download; no subscription, recurring plan, mandatory credits or pay-per-feature charges.
+- Product owner controls final brand, release, store accounts, pricing and legal decisions.
 
 ## Approved product direction
-- Brand: Camera AIQC
 - Platforms: iOS 14+ and Android 14+
 - Android: Kotlin, Jetpack Compose, CameraX, Media3, ML Kit/LiteRT where supported
 - iOS: Swift, SwiftUI/UIKit, AVFoundation, Core ML/Vision
@@ -21,9 +26,9 @@ Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. I
 - [Privacy and security baseline](docs/PRIVACY_SECURITY.md)
 
 ## Repository status — important
-This repository originated as the Vivo AI Camera Android project and currently contains an earlier source archive and Gradle metadata. It does not yet contain a verified complete Android application module or an iOS Xcode project. The documentation now defines the dual-platform product direction; it does not mean either new platform build is complete.
+This repository originated as an earlier Vivo AI Camera Android project and currently contains an older source archive and Gradle metadata. It does not yet contain a verified complete Android application module or an iOS Xcode project. Product documentation and branding are not evidence that either app is complete.
 
-Next engineering work: recover and verify the Android source, create the iOS app target, establish independent CI builds, and test on physical devices. The older Android source README identified its beauty control as a placeholder rather than actual pixel retouching; do not treat it as a completed AI feature.
+The Android CI workflow is being repaired to install supported SDK packages directly, inspect the extracted archive, build the Android module and publish a debug APK only if the build succeeds. iOS requires a separate Xcode project and macOS CI runner.
 
 ## Architecture principles
 1. Native camera/media integration on each OS; shared backend and AI task contracts.
