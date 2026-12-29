@@ -2,18 +2,16 @@
 
 **Smart Camera · AI Photo Studio · AI Video Studio**
 
-AI CAMERA PRO is an Android application project combining a smart camera and AI-powered photo/video editing. The approved architecture is **local-first hybrid**: ordinary capture and supported editing/inference run on the phone; optional advanced AI tasks use a cloud backend only after user consent.
+AI CAMERA PRO is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend after explicit user consent.
 
-## Product direction
+## Approved product direction
 - Brand: AI CAMERA PRO
-- Platform: Android
-- Reference device: Vivo V29e 5G, Android 15
-- UI: Kotlin + Jetpack Compose (target)
-- Camera: CameraX
-- Video pipeline: AndroidX Media3 Transformer
-- On-device AI: ML Kit / MediaPipe / LiteRT, selected per model and device compatibility
-- Cloud AI: backend gateway with provider secrets kept server-side
-- First languages: Vietnamese
+- Platforms: iOS 14+ and Android 14+
+- Android: Kotlin, Jetpack Compose, CameraX, Media3, ML Kit/LiteRT where supported
+- iOS: Swift, SwiftUI/UIKit, AVFoundation, Core ML/Vision
+- Shared services: backend API, AI task contracts, account, entitlements, usage metering and cloud providers
+- First physical Android test device: Vivo V29e 5G, Android 15
+- iOS validation devices: iPhone devices capable of running iOS 14+, to be selected for the test matrix
 
 ## Documentation
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
@@ -23,17 +21,17 @@ AI CAMERA PRO is an Android application project combining a smart camera and AI-
 - [Privacy and security baseline](docs/PRIVACY_SECURITY.md)
 
 ## Repository status — important
-This repository currently contains the earlier **Vivo AI Camera** source archive and Gradle metadata. At the time this documentation was added, the root repository did not contain an `app/` directory, so it must not be treated as a verified, buildable AI CAMERA PRO Android project yet.
+This repository originated as the Vivo AI Camera Android project and currently contains an earlier source archive and Gradle metadata. It does not yet contain a verified complete Android application module or an iOS Xcode project. The documentation now defines the dual-platform product direction; it does not mean either new platform build is complete.
 
-The next engineering step is to inspect and restore the source archive into a complete Gradle Android project, then establish a passing CI APK build. The older source described CameraX capture, ML Kit face detection, gallery/voice basics, but its own README identified the beauty control as a placeholder rather than real pixel retouching. These capabilities must be re-tested before being accepted into AI CAMERA PRO.
+Next engineering work: recover and verify the Android source, create the iOS app target, establish independent CI builds, and test on physical devices. The older Android source README identified its beauty control as a placeholder rather than actual pixel retouching; do not treat it as a completed AI feature.
 
-## Product principles
-1. Preserve original media and use non-destructive edits.
-2. Preserve natural facial identity; no silent facial geometry changes.
-3. Local-first processing; cloud upload only with explicit consent.
-4. Never embed AI provider master API keys in the APK.
-5. Measure performance on physical devices and report real processing time.
-6. Treat the 60-second goal as a benchmark for defined short-media workflows, not a universal guarantee.
+## Architecture principles
+1. Native camera/media integration on each OS; shared backend and AI task contracts.
+2. Preserve original media and use non-destructive edits.
+3. Preserve natural facial identity.
+4. Local-first processing; cloud upload only with explicit consent.
+5. Never embed AI provider master API keys in mobile apps.
+6. Measure performance on real devices; 60 seconds is a benchmark for defined short-media workflows, not a universal guarantee.
 
-## Development
-Follow the phase gates in [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md). Do not mark a feature complete until CI passes and the feature has been tested on the reference device.
+## Build and release
+Android CI uses a Linux runner and Android SDK. iOS CI requires a macOS runner and Xcode. Simulator/debug builds can be validated in CI; App Store distribution requires Apple signing credentials and provisioning profiles managed securely outside source control. Android release signing must also be stored securely.
