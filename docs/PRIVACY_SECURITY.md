@@ -1,4 +1,4 @@
-# AI CAMERA PRO — Privacy and Security Baseline
+# Camera AIQC — Privacy and Security Baseline
 
 ## Data minimization
 - Capture and local editing are on-device by default.
@@ -8,7 +8,7 @@
 
 ## Cloud processing
 - Never upload silently.
-- Before upload, disclose operation, media sent, purpose/provider, retention summary and any credit charge.
+- Before upload, disclose operation, media sent, purpose/provider and retention summary; never imply a hidden fee.
 - Require explicit user action.
 - Use TLS and short-lived scoped tokens.
 - Keep provider keys on backend only.
