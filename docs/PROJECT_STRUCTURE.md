@@ -1,14 +1,14 @@
-# AI CAMERA PRO — Dual-Platform Repository Structure
+# Camera AIQC — Dual-Platform Repository Structure
 Target layout for iOS 14+ and Android 14+. Existing repository currently contains an older Android source archive and Gradle metadata; app targets still need to be restored/created and build-verified.
 
 ```text
-AI-CAMERA-PRO/
+Camera-AIQC/
 ├── android/
 │   ├── app/
 │   ├── core/{common,designsystem,media,camera,ai,network}/
 │   └── feature/{camera,photo,video,gallery,settings,account,billing}/
 ├── ios/
-│   ├── AICameraPro.xcodeproj/
+│   ├── CameraAIQC.xcodeproj/
 │   ├── App/
 │   ├── DesignSystem/
 │   ├── CameraKit/
@@ -33,8 +33,8 @@ AI-CAMERA-PRO/
 ```
 
 ## Platform identity
-- Android application ID/namespace: `com.aicamerapro.android` (proposed).
-- iOS bundle identifier: `com.aicamerapro.ios` (proposed).
+- Android application ID/namespace: `com.cameraaiqc.android` (proposed).
+- iOS bundle identifier: `com.cameraaiqc.ios` (proposed).
 - Minimum deployment: Android API 34; iOS 14.0.
 - Do not change published identifiers after store release without an explicit migration plan.
 
