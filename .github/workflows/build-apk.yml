@@ -1,6 +1,4 @@
-
-
-name: Build Vivo AI Camera APK
+name: Build Camera AIQC Android APK
 
 on:
   workflow_dispatch:
@@ -20,8 +18,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -29,17 +36,36 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract source ZIP
+        shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          set -euo pipefail
+          ZIP_FILE="$(find . -maxdepth 1 -name '*.zip' -print -quit)"
           test -n "$ZIP_FILE"
-          mkdir project
+          mkdir -p project
           unzip -q "$ZIP_FILE" -d project
+          echo "Extracted source archive:"
+          find project -maxdepth 3 -type f | sort | head -100
+
+      - name: Verify Android project
+        run: |
+          test -f project/settings.gradle -o -f project/settings.gradle.kts
+          test -f project/gradlew -o -f project/build.gradle -o -f project/build.gradle.kts
+          test -d project/app
 
       - name: Build APK
-        run: cd project && gradle assembleDebug --stacktrace
+        run: |
+          cd project
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Vivo-AI-Camera-APK
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          name: Camera-AIQC-Android-debug
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
