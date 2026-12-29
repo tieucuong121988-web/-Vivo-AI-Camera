@@ -1,8 +1,8 @@
-# AI CAMERA PRO — Product Requirements Document
+# Camera AIQC — Product Requirements Document
 Version 1.1 | Dual-platform scope approved | iOS 14+ and Android 14+
 
 ## 1. Vision
-AI CAMERA PRO combines a smart camera with AI photo and video studios. It helps everyday users, creators and small businesses capture, enhance, edit and export professional-looking media with minimal steps.
+Camera AIQC combines a smart camera with AI photo and video studios. It helps everyday users, creators and small businesses capture, enhance, edit and export professional-looking media with minimal steps.
 
 The product supports **iOS 14 and later** and **Android 14 (API 34) and later**. The 60-second target applies only to defined short-media workflows on supported devices; it is not a guarantee for long clips, large files or cloud generative tasks.
 
@@ -62,11 +62,13 @@ Select clips → choose 9:16, 16:9 or 1:1 → create editable draft (trim/order/
 - No provider master API keys in either app.
 - Provide non-AI fallback for core editing where possible.
 
-### Accounts and monetization (later phase)
-- Guest mode for local features.
-- Shared backend account, entitlement and credit ledger.
-- Platform-compliant in-app purchase flows (Google Play Billing on Android; StoreKit on iOS).
-- Show price/credit cost before paid cloud tasks; support purchase restore and cancellation.
+### Monetization
+- The app is sold as a one-time paid download on Google Play and the Apple App Store.
+- No subscriptions, recurring plans, mandatory credit/token purchases or paywalled core features.
+- Buyers can use the released app's included features without further mandatory payments.
+- Prioritize on-device AI and predictable infrastructure costs. Any cloud feature included in the purchase must have a sustainable, disclosed usage policy; do not silently introduce extra charges.
+- Use Google Play Billing and StoreKit only for the one-time app purchase where applicable.
+
 
 ## 6. Non-functional requirements
 - Minimum OS: iOS 14; Android 14 / API 34.
