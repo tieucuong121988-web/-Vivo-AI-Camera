@@ -1,31 +1,39 @@
-# Vivo AI Camera — Android 15 target build (v1.1)
+# AI CAMERA PRO
 
-Target device: Vivo V29e 5G running Android 15.
-Build target: Android SDK 35, JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3.
+**Smart Camera · AI Photo Studio · AI Video Studio**
 
-## Included
-- CameraX live preview, front/back camera switching and photo capture.
-- Photos saved to `Pictures/VivoAICamera` using MediaStore (no broad storage permission).
-- On-device ML Kit face detection with latest-frame-only analysis and queue depth 1.
-- Vietnamese voice commands: “chụp ảnh” and “làm đẹp”.
-- Android 15 system-bar inset handling.
-- Gallery picker opens the selected image with the Android viewer.
+AI CAMERA PRO is an Android application project combining a smart camera and AI-powered photo/video editing. The approved architecture is **local-first hybrid**: ordinary capture and supported editing/inference run on the phone; optional advanced AI tasks use a cloud backend only after user consent.
 
-## Important limitations
-- The “Làm đẹp” switch is currently a UI placeholder/basic mode indicator. It does not yet retouch skin pixels or alter saved photos.
-- ML Kit detects face locations; it does not identify who a person is.
-- Voice recognition depends on an installed Android speech recognition service and may require network access.
-- Camera output quality and available lenses are controlled by the device Camera2 implementation and must be verified on the physical Vivo V29e 5G.
-- This project has not been built or tested on the user's physical phone in this environment.
+## Product direction
+- Brand: AI CAMERA PRO
+- Platform: Android
+- Reference device: Vivo V29e 5G, Android 15
+- UI: Kotlin + Jetpack Compose (target)
+- Camera: CameraX
+- Video pipeline: AndroidX Media3 Transformer
+- On-device AI: ML Kit / MediaPipe / LiteRT, selected per model and device compatibility
+- Cloud AI: backend gateway with provider secrets kept server-side
+- First languages: Vietnamese
 
-## Build APK
-Push the project to a GitHub repository on `main` or `master`, then open Actions and run `Build Vivo AI Camera APK`. Download the `vivo-ai-camera-apk` artifact and extract `app-debug.apk`.
+## Documentation
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
+- [Target repository structure](docs/PROJECT_STRUCTURE.md)
+- [Development roadmap](docs/DEVELOPMENT_ROADMAP.md)
+- [Privacy and security baseline](docs/PRIVACY_SECURITY.md)
 
-For local build, use JDK 17, Android SDK platform 35 and Gradle 8.9:
-`gradle assembleDebug`
+## Repository status — important
+This repository currently contains the earlier **Vivo AI Camera** source archive and Gradle metadata. At the time this documentation was added, the root repository did not contain an `app/` directory, so it must not be treated as a verified, buildable AI CAMERA PRO Android project yet.
 
-## Next development steps
-1. Add actual face-aware beauty processing and preview effects.
-2. Add zoom, exposure, flash and lens selection after checking camera capabilities on-device.
-3. Add in-app photo viewer/editor and configurable image quality.
-4. Test thermal behavior, autofocus and camera switching on the actual handset.
+The next engineering step is to inspect and restore the source archive into a complete Gradle Android project, then establish a passing CI APK build. The older source described CameraX capture, ML Kit face detection, gallery/voice basics, but its own README identified the beauty control as a placeholder rather than real pixel retouching. These capabilities must be re-tested before being accepted into AI CAMERA PRO.
+
+## Product principles
+1. Preserve original media and use non-destructive edits.
+2. Preserve natural facial identity; no silent facial geometry changes.
+3. Local-first processing; cloud upload only with explicit consent.
+4. Never embed AI provider master API keys in the APK.
+5. Measure performance on physical devices and report real processing time.
+6. Treat the 60-second goal as a benchmark for defined short-media workflows, not a universal guarantee.
+
+## Development
+Follow the phase gates in [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md). Do not mark a feature complete until CI passes and the feature has been tested on the reference device.
