@@ -1,77 +1,96 @@
 # AI CAMERA PRO — Technical Architecture
-Version 1.0 | Local-first hybrid Android architecture
+Version 1.1 | Native dual-platform clients, shared cloud services
 
-## 1. System context
-Android owns capture, import, editing UI, local inference and export. An AI task router selects on-device or cloud execution. Cloud AI provider credentials remain on the backend.
+## 1. Platform decision
+Build two native clients:
+- **Android 14+ (API 34+):** Kotlin, Jetpack Compose, CameraX, AndroidX Media3, ML Kit/MediaPipe/LiteRT where compatible.
+- **iOS 14+:** Swift, SwiftUI with UIKit interoperability where needed, AVFoundation, Photos framework, Vision and Core ML.
 
+This is preferred over forcing camera capture, codec and inference through one cross-platform abstraction. Both apps share product behavior, API contracts, design tokens, edit-recipe schema, model cards and backend services. Platform-specific rendering and hardware adapters remain native.
+
+## 2. System context
 ```mermaid
 flowchart TD
- U[User] --> APP[AI CAMERA PRO Android]
- APP --> CAM[CameraX]
- APP --> PHOTO[Photo Studio]
- APP --> VIDEO[Video Studio]
- APP --> ROUTER[AI Task Router]
- ROUTER --> LOCAL[On-device Runtime]
- LOCAL --> ML[ML Kit / MediaPipe / LiteRT]
- ROUTER --> API[Backend API Gateway]
+ U[User] --> A[Android App: Kotlin]
+ U --> I[iOS App: Swift]
+ A --> AC[CameraX / Media3]
+ I --> IC[AVFoundation / Photos]
+ A --> AR[Android AI Task Router]
+ I --> IR[iOS AI Task Router]
+ AR --> AL[ML Kit / MediaPipe / LiteRT]
+ IR --> IL[Vision / Core ML]
+ AR --> API[Shared Backend API]
+ IR --> API
  API --> AUTH[Auth and Entitlements]
  API --> PROVIDER[Cloud AI Providers]
  API --> METER[Usage Metering]
- APP --> MEDIA[MediaStore and App Cache]
+ A --> AM[MediaStore]
+ I --> IM[Photo Library]
 ```
 
-## 2. Android module boundaries
+## 3. Repository/module boundaries
+### Android
 - :app — application entry point, navigation and dependency wiring.
-- :core:common — result types, dispatchers, logging interfaces and feature flags.
-- :core:designsystem — Compose theme and reusable components.
-- :core:media — metadata, import/export, MediaStore and temporary files.
-- :core:camera — CameraX preview, capture, recording and capability discovery.
-- :core:ai — task contracts, model registry, inference interfaces and routing.
-- :core:network — authenticated API client and retry policy.
-- :feature:camera — smart camera UI and capture flow.
-- :feature:photo — photo studio and non-destructive edit recipes.
-- :feature:video — video timeline, preview and export.
-- :feature:gallery — media picker and project library.
-- :feature:settings — privacy, storage, model downloads and preferences.
-- :feature:account and :feature:billing — later commercial phase.
+- :core:common — shared result types and utilities.
+- :core:designsystem — Compose theme/components.
+- :core:media — import/export, metadata, MediaStore and cache.
+- :core:camera — CameraX preview/capture/recording.
+- :core:ai — task contracts, model registry, inference and routing.
+- :core:network — authenticated API client.
+- :feature:camera, :feature:photo, :feature:video, :feature:gallery, :feature:settings.
+- Later: :feature:account and :feature:billing.
 
-Introduce modules incrementally. Do not create empty modules merely to match a diagram; split working code when boundaries are justified.
+### iOS
+- AI Camera Pro app target and app lifecycle/navigation.
+- DesignSystem — shared visual tokens and reusable SwiftUI components.
+- CameraKit — AVFoundation capture and device capability layer.
+- MediaKit — Photos import/export, metadata and temporary media.
+- AIKit — task contracts, Core ML/Vision adapters and local/cloud router.
+- PhotoStudio — non-destructive photo editing UI and renderer.
+- VideoStudio — timeline, preview and AVFoundation export.
+- SharedNetworking — backend client and authentication.
+- Later: Account and StoreKit billing features.
 
-## 3. Technology baseline
-| Concern | Proposed technology |
-|---|---|
-| Language/UI | Kotlin, Jetpack Compose |
-| Camera | CameraX |
-| Media selection/storage | Android Photo Picker, MediaStore |
-| Video editing/export | AndroidX Media3 Transformer |
-| Face/subject signals | ML Kit and/or MediaPipe |
-| On-device inference | LiteRT where model/delegate is compatible |
-| Async/background | Kotlin Coroutines, WorkManager for deferrable jobs |
-| Local data | DataStore, Room |
-| Network | Retrofit/OkHttp or Ktor; select one stack |
-| CI | GitHub Actions |
+### Shared contracts/backend
+- OpenAPI/API schema and generated/validated client models.
+- Edit recipe schema and preset identifiers.
+- Model cards, task capability matrix and benchmark format.
+- Backend API, provider adapters, job queue, entitlements and usage metering.
 
-Pin dependency versions in a version catalog after restoring and building the Android project. Verify actual support on the Vivo chipset; do not assume all delegates/models are available.
+## 4. Platform technology
+| Concern | Android 14+ | iOS 14+ |
+|---|---|---|
+| Language | Kotlin | Swift |
+| UI | Jetpack Compose | SwiftUI / UIKit |
+| Camera | CameraX | AVFoundation |
+| Media library | MediaStore / Photo Picker | Photos / PHPickerViewController |
+| Video | Media3 Transformer | AVFoundation |
+| On-device AI | ML Kit / MediaPipe / LiteRT | Vision / Core ML |
+| Settings | DataStore | UserDefaults / Keychain as appropriate |
+| Background work | WorkManager | BackgroundTasks where permitted |
+| CI | Linux + Android SDK | macOS + Xcode |
 
-## 4. AI task routing policy
-Evaluate model availability, memory, accelerator compatibility, thermal/battery state, network, user consent, entitlement and estimated cost.
+Important: validate every dependency's actual minimum OS version. iOS 14 is a strict deployment target; do not adopt a library version that silently raises it. Where a capability is unavailable, provide a documented fallback or feature gate.
+
+## 5. AI task routing
+Each client evaluates model availability, memory, accelerator compatibility, thermal/battery state, network, user consent, entitlement and estimated cost.
 1. Deterministic edits run locally.
 2. Supported lightweight inference runs locally.
 3. Cloud upload requires explicit consent for the specific operation.
-4. Use cloud for advanced generative tasks only when opted in.
-5. If cloud is unavailable, provide local fallback or explain the limitation.
+4. Advanced generative tasks may use cloud after opt-in.
+5. If unavailable, provide local fallback or explain the limitation.
 
-## 5. Model registry contract
-Each model must declare model ID/version, task type, input format/dimensions/color normalization, output schema, file size, memory estimate, CPU/GPU/NPU compatibility, license/attribution, local/cloud classification, latency/thermal benchmark, integrity hash and update policy. Verify signed manifests and model hashes before activation.
+## 6. Model registry contract
+Each model declares ID/version, task, input/output formats, dimensions/color normalization, memory estimate, CPU/GPU/NPU compatibility, license/attribution, local/cloud classification, latency/thermal benchmark, integrity hash and update policy. Verify signed manifests and hashes before activation.
 
-## 6. Media pipeline
+## 7. Media pipeline
 ### Photo
-Capture/import → read metadata → create working proxy → analyze → apply edit recipe → preview → render full resolution → write a new MediaStore item. Preserve original. Strip sensitive GPS metadata from shared exports by default unless user opts otherwise.
+Capture/import → metadata → working proxy → analyze → apply edit recipe → preview → full-resolution render → platform media library export. Preserve original. Remove sensitive GPS metadata from shared exports by default unless user opts otherwise.
 
 ### Video
-Import → inspect codec/duration/rotation → create proxy if needed → build edit plan → preview → Media3 Transformer export → validate output → publish to MediaStore. Never load an entire video into memory.
+Import → inspect codec/duration/rotation → proxy if needed → edit plan → preview → native platform export (Media3 on Android, AVFoundation on iOS) → validate output → publish. Never load an entire video into memory.
 
-## 7. Backend API outline
+## 8. Shared backend API outline
 - POST /v1/sessions — create short-lived session.
 - GET /v1/entitlements — plan and available credits.
 - POST /v1/ai/jobs — create approved cloud job.
@@ -79,22 +98,27 @@ Import → inspect codec/duration/rotation → create proxy if needed → build 
 - POST /v1/ai/jobs/{jobId}/cancel — cancel job.
 - GET /v1/usage — usage/credit history.
 
-Every paid job needs idempotency, price/credit estimate and confirmation, server-side quota enforcement and usage record. Provider keys remain server-side.
+Paid jobs require idempotency, price/credit estimate and confirmation, server-side quota enforcement and usage record. Provider keys remain server-side.
 
-## 8. Security and privacy
-- Request camera/microphone only when relevant feature is invoked.
-- Use Photo Picker rather than broad storage permissions when possible.
+## 9. Privacy and security
+- Request camera/microphone/photo access only when feature is invoked.
+- Use system media pickers and least-privilege permissions.
 - Cloud upload is opt-in and disclosed.
-- TLS, short-lived scoped tokens, Android Keystore-backed token storage.
+- TLS, short-lived scoped tokens, Android Keystore and iOS Keychain.
 - Never log media bytes, face landmarks, access tokens or sensitive prompts.
-- Define retention and deletion policy for cloud jobs.
-- Keep signing keys outside source control and CI logs.
+- Define cloud retention/deletion policy.
+- Keep Android signing keys and Apple certificates/profiles outside source control and CI logs.
 
-## 9. Observability
-Measure task type, device class, app version, duration, success/failure, memory/thermal category and cloud cost. Do not collect media or face geometry for analytics.
+## 10. CI and release
+- Android CI: Linux runner, JDK, Android SDK, Gradle; build/test APK.
+- iOS CI: macOS runner with Xcode; build/test simulator target.
+- Store signing credentials in protected CI secrets only.
+- App Store/TestFlight distribution requires Apple Developer signing/provisioning setup; Play release requires Android signing and Play Console setup.
+- CI success does not replace physical-device camera, thermal, media and permission testing.
 
-## 10. Architecture decisions
-- ADR-001 Local-first hybrid: lower latency/cloud cost while retaining advanced features.
-- ADR-002 Non-destructive edits: preserve original and enable undo/re-edit.
-- ADR-003 Backend proxy: prevent provider secrets being extracted from APK.
-- ADR-004 CameraX and Media3: Android lifecycle/media integration; physical-device tests remain mandatory.
+## 11. Architecture decisions
+- ADR-001: Native clients to preserve camera/media performance and platform capabilities.
+- ADR-002: Shared backend and contracts to avoid duplicating AI provider integration and billing logic.
+- ADR-003: Local-first hybrid execution for privacy, latency and cost.
+- ADR-004: Non-destructive edit recipes to preserve original media.
+- ADR-005: iOS 14+ compatibility is enforced by dependency/API audits and runtime feature gates.
