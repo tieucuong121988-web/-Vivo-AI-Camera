@@ -1,22 +1,29 @@
 # Camera AIQC
 
-**Smart Camera · AI Photo Studio · AI Video Studio**
+**Android-first Smart Camera · AI Photo Studio**
 
-Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. It combines a smart camera with AI photo/video editing using a local-first hybrid architecture: supported capture, editing and inference run on-device; advanced optional AI tasks use a shared cloud backend only after explicit user consent.
+Camera AIQC is being developed in staged releases. The current delivery phase is focused exclusively on a reliable Android application and real AI photo processing, validated first on the Vivo V29e 5G running Android 15.
 
-## Brand and ownership direction
-- Product brand: **Camera AIQC**
-- Founder / brand originator: **Lâm Quốc Cường**
-- Product principle: one-time paid download; no subscription, recurring plan, mandatory credits or pay-per-feature charges.
-- Product owner controls final brand, release, store accounts, pricing and legal decisions.
+## Current phase scope
+- Android native client: Kotlin, Jetpack Compose and CameraX.
+- Real camera preview, photo capture and supported camera controls.
+- Photo Studio with non-destructive edits and at least one genuinely integrated AI photo operation.
+- On-device-first processing; cloud processing only after explicit user consent.
+- Build, install and validate on the physical Vivo V29e 5G.
+- Preserve original media and export edited copies.
 
-## Approved product direction
-- Platforms: iOS 14+ and Android 14+
-- Android: Kotlin, Jetpack Compose, CameraX, Media3, ML Kit/LiteRT where supported
-- iOS: Swift, SwiftUI/UIKit, AVFoundation, Core ML/Vision
-- Shared services: backend API, AI task contracts and optional cloud providers; no mandatory subscription or usage-credit purchase.
-- First physical Android test device: Vivo V29e 5G, Android 15
-- iOS validation devices: iPhone devices capable of running iOS 14+, to be selected for the test matrix
+## Deferred until Android is validated
+- iOS application and Xcode/macOS CI.
+- AI Video Studio and video editing/export workflows.
+
+These items are deferred, not cancelled. They are not blockers for the current Android milestone.
+
+## Product principles
+1. Real, testable functionality; no placeholder AI controls presented as working features.
+2. Preserve natural facial identity and original media.
+3. Local-first processing, privacy by default.
+4. Clear errors and fallbacks when a device cannot support an operation.
+5. Measure camera reliability, image quality, latency, memory and thermal behavior on the target device.
 
 ## Documentation
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
@@ -28,18 +35,8 @@ Camera AIQC is a dual-platform mobile product for **iOS 14+ and Android 14+**. I
 - [AIQC Intelligence / AI Studio specification](docs/AIQC_AI_STUDIO_SPEC.md)
 - [Original AIQC vector brand mark](branding/aiqc-logo.svg)
 
-## Repository status — important
-This repository originated as an earlier Vivo AI Camera Android project and currently contains an older source archive and Gradle metadata. The legacy Android source is packaged in `Vivo_AI_Camera_Android15_v1.1_Source.zip` and has produced a successful debug build in GitHub Actions. The generated APK has not yet been validated on a physical device or audited against the new Camera AIQC feature specification. An iOS Xcode project is not yet verified. Product documentation and branding are not evidence that either app is complete.
+## Build status and limitations
+The repository currently contains a legacy Android source archive and an Android debug APK build workflow. A successful CI build proves that the archived project compiles; it does not prove that the new Camera AIQC camera and AI photo requirements are implemented or validated. The latest debug artifact has not yet been confirmed on a physical Vivo device. Physical-device testing and real AI photo validation remain open acceptance gates.
 
-The Android CI workflow is being repaired to install supported SDK packages directly, inspect the extracted archive, build the Android module and publish a debug APK only if the build succeeds. iOS requires a separate Xcode project and macOS CI runner.
-
-## Architecture principles
-1. Native camera/media integration on each OS; shared backend and AI task contracts.
-2. Preserve original media and use non-destructive edits.
-3. Preserve natural facial identity.
-4. Local-first processing; cloud upload only with explicit consent.
-5. Never embed AI provider master API keys in mobile apps.
-6. Measure performance on real devices; 60 seconds is a benchmark for defined short-media workflows, not a universal guarantee.
-
-## Build and release
-Android CI uses a Linux runner and Android SDK. iOS CI requires a macOS runner and Xcode. Simulator/debug builds can be validated in CI; App Store distribution requires Apple signing credentials and provisioning profiles managed securely outside source control. Android release signing must also be stored securely.
+## Android build
+GitHub Actions builds a debug APK using the Android SDK. Debug artifacts are temporary test builds, not signed production releases. Never commit signing credentials or AI provider master keys to this repository.
