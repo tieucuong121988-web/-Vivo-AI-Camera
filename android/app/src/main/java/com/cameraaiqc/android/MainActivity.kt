@@ -43,6 +43,9 @@ import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +72,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AIQCCameraApp() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isSavingEdit by remember { mutableStateOf(false) }
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -134,15 +139,29 @@ private fun AIQCCameraApp() {
                     Text("Độ tương phản", color = Color.White)
                     Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..1.5f)
                     Text("Xem trước chỉnh màu trực tiếp · ảnh gốc chưa bị thay đổi", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = {
-                        val source = selectedBitmap
-                        if (source == null) {
-                            status = "Chưa có ảnh để lưu"
-                        } else {
-                            val saved = saveEditedPhoto(context, source, brightness, saturation, contrast)
-                            status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
+                    Button(
+                        enabled = !isSavingEdit,
+                        onClick = {
+                            val source = selectedBitmap
+                            if (source == null) {
+                                status = "Chưa có ảnh để lưu"
+                            } else {
+                                isSavingEdit = true
+                                status = "Đang xuất ảnh chất lượng cao…"
+                                val editBrightness = brightness
+                                val editSaturation = saturation
+                                val editContrast = contrast
+                                coroutineScope.launch {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast)
+                                    }
+                                    isSavingEdit = false
+                                    status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (isSavingEdit) "Đang xử lý…" else "Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f; selectedPreset = "Tự nhiên" }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
                     CameraPreview(
