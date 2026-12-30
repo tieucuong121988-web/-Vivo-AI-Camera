@@ -93,9 +93,7 @@ private fun AIQCCameraApp() {
                     val editMatrix = remember(brightness, saturation, contrast) {
                         ColorMatrix().apply {
                             setToSaturation(saturation)
-                            values[0] *= contrast
-                            values[6] *= contrast
-                            values[12] *= contrast
+                            for (index in intArrayOf(0, 1, 2, 5, 6, 7, 10, 11, 12)) values[index] *= contrast
                             val offset = (1f - contrast) * 127.5f + brightness * 255f
                             values[4] = offset
                             values[9] = offset
@@ -184,9 +182,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
     val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val values = matrix.array.copyOf()
-    values[0] *= contrast
-    values[6] *= contrast
-    values[12] *= contrast
+    for (index in intArrayOf(0, 1, 2, 5, 6, 7, 10, 11, 12)) values[index] *= contrast
     val offset = (1f - contrast) * 127.5f + brightness * 255f
     values[4] = offset
     values[9] = offset
