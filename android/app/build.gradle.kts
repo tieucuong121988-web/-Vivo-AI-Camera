@@ -65,5 +65,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("androidx.camera:camera-video:1.4.1")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // On-device face analysis; no image upload or identity recognition.
+    implementation("com.google.mlkit:face-detection:16.1.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
