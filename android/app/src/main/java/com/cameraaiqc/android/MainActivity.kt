@@ -119,7 +119,7 @@ private fun AIQCCameraApp() {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
-                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, modifier = Modifier.weight(1f).fillMaxWidth())
+                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, onError = { status = it }, modifier = Modifier.weight(1f).fillMaxWidth())
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Cho phép truy cập camera") }
@@ -157,7 +157,7 @@ private fun AIQCCameraApp() {
 }
 
 @Composable
-private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(modifier = modifier, factory = { ctx ->
@@ -172,7 +172,7 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, mod
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture)
                 onCaptureReady(capture)
-            } catch (_: Exception) { }
+            } catch (exception: Exception) { onError("Không thể khởi tạo camera: ${exception.message ?: "thiết bị không hỗ trợ"}") }
         }, ContextCompat.getMainExecutor(context))
     })
 }
