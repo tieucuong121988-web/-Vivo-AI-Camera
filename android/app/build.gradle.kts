@@ -3,9 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
 android {
     namespace = "com.cameraaiqc.android"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.cameraaiqc.android"
         minSdk = 26
@@ -13,6 +15,31 @@ android {
         versionCode = 4
         versionName = "0.3.0"
     }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("AIQC_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+            }
+            storePassword = System.getenv("AIQC_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("AIQC_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("AIQC_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,6 +47,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
