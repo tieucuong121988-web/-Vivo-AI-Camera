@@ -1,6 +1,8 @@
 package com.cameraaiqc.android
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,6 +74,17 @@ private fun CameraScreen() {
     var english by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Camera AIQC • Sẵn sàng") }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var editingBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { editingBitmap = BitmapFactory.decodeStream(it) }
+                if (editingBitmap == null) status = if (english) "Cannot open image" else "Không mở được ảnh"
+            } catch (e: Exception) {
+                status = (if (english) "Image error: " else "Lỗi ảnh: ") + (e.message ?: "")
+            }
+        }
+    }
     val executor: Executor = remember { ContextCompat.getMainExecutor(context) }
 
     val takePhoto: () -> Unit = {
@@ -134,6 +148,19 @@ private fun CameraScreen() {
             status = (if (english) "Camera error: " else "Lỗi camera: ") + (e.message ?: "")
         }
     }
+    if (editingBitmap != null) {
+        LocalPhotoEditor(
+            source = editingBitmap!!,
+            english = english,
+            onBack = { editingBitmap = null },
+            onSaved = {
+                status = if (english) "Edited photo saved" else "Đã lưu ảnh đã chỉnh sửa"
+                editingBitmap = null
+            }
+        )
+        return
+    }
+
     if (!hasPermission) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
@@ -148,6 +175,9 @@ private fun CameraScreen() {
             Column(Modifier.weight(1f)) {
                 Text("CAMERA AIQC", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Text(status, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = { galleryLauncher.launch("image/*") }) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = if (english) "Edit photo" else "Chỉnh sửa ảnh", tint = Color.White)
             }
             TextButton(onClick = { english = !english }) { Text(if (english) "VI" else "EN", color = Color.White) }
             IconButton(onClick = { lens = if (lens == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }) {
