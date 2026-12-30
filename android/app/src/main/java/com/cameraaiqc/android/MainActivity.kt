@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -140,9 +141,15 @@ private fun AIQCCameraApp() {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090A0D)) {
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_aiqc_mark),
+                        contentDescription = "Biểu tượng Camera AIQC",
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("AIQC", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE6C77A))
-                        Text("SMART CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
+                        Text("CAMERA AIQC", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE6C77A))
+                        Text("AI CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
                     }
                     Text("SMART CAMERA", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
                 }
