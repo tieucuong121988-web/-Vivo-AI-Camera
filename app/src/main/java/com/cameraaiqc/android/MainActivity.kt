@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -68,6 +69,10 @@ private fun CameraScreen() {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
+    var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var exposureIndex by remember { mutableIntStateOf(0) }
+    var torchEnabled by remember { mutableStateOf(false) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var recording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
@@ -140,7 +145,11 @@ private fun CameraScreen() {
             val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
             val video = VideoCapture.withOutput(recorder)
             provider.unbindAll()
-            provider.bindToLifecycle(activity, CameraSelector.Builder().requireLensFacing(lens).build(), preview, image, video)
+            val boundCamera = provider.bindToLifecycle(activity, CameraSelector.Builder().requireLensFacing(lens).build(), preview, image, video)
+            activeCamera = boundCamera
+            zoomRatio = 1f
+            exposureIndex = 0
+            torchEnabled = false
             capture = image
             videoCapture = video
             status = if (english) "Camera ready" else "Camera sẵn sàng"
@@ -188,6 +197,34 @@ private fun CameraScreen() {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { ctx -> PreviewView(ctx).also { previewView = it } }
         )
+        val cameraNow = activeCamera
+        if (cameraNow != null) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF151515)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (english) "LIVE CONTROLS" else "HIỆU CHỈNH TRƯỚC KHI CHỤP", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (english) "Flash" else "Đèn", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        Switch(checked = torchEnabled, onCheckedChange = {
+                            torchEnabled = it
+                            cameraNow.cameraControl.enableTorch(it)
+                        })
+                    }
+                }
+                Text((if (english) "Zoom" else "Thu phóng") + "  " + String.format(Locale.US, "%.1fx", zoomRatio), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Slider(value = zoomRatio, onValueChange = {
+                    zoomRatio = it
+                    cameraNow.cameraControl.setZoomRatio(it)
+                }, valueRange = cameraNow.cameraInfo.zoomState.value?.minZoomRatio ?: 1f .. (cameraNow.cameraInfo.zoomState.value?.maxZoomRatio ?: 4f))
+                val exposure = cameraNow.cameraInfo.exposureState
+                val minExposure = exposure.exposureCompensationRange.lower
+                val maxExposure = exposure.exposureCompensationRange.upper
+                Text((if (english) "Exposure" else "Bù sáng") + "  " + exposureIndex.toString(), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Slider(value = exposureIndex.toFloat(), onValueChange = {
+                    exposureIndex = it.toInt()
+                    cameraNow.cameraControl.setExposureCompensationIndex(exposureIndex)
+                }, valueRange = minExposure.toFloat()..maxExposure.toFloat(), enabled = minExposure != maxExposure)
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { status = if (english) "Camera mode" else "Chế độ chụp ảnh" }, modifier = Modifier.weight(1f)) {
                 Text(if (english) "CAMERA" else "MÁY ẢNH", color = Color.White)
