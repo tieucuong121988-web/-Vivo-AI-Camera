@@ -100,7 +100,7 @@ private fun AIQCCameraApp() {
                         Text("AIQC", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE6C77A))
                         Text("SMART CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
                     }
-                    Text("BETA 0.2.1", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
+                    Text("BETA 0.3.0", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(14.dp))
                 if (selectedBitmap != null) {
