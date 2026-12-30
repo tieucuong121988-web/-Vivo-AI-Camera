@@ -214,7 +214,7 @@ private fun CameraScreen() {
                 Slider(value = zoomRatio, onValueChange = {
                     zoomRatio = it
                     cameraNow.cameraControl.setZoomRatio(it)
-                }, valueRange = cameraNow.cameraInfo.zoomState.value?.minZoomRatio ?: 1f .. (cameraNow.cameraInfo.zoomState.value?.maxZoomRatio ?: 4f))
+                }, valueRange = (cameraNow.cameraInfo.zoomState.value?.minZoomRatio ?: 1f)..(cameraNow.cameraInfo.zoomState.value?.maxZoomRatio ?: 4f))
                 val exposure = cameraNow.cameraInfo.exposureState
                 val minExposure = exposure.exposureCompensationRange.lower
                 val maxExposure = exposure.exposureCompensationRange.upper
