@@ -10,6 +10,8 @@ import android.graphics.Paint
 import android.graphics.ColorMatrixColorFilter
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +21,13 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
@@ -63,6 +72,8 @@ private fun AIQCCameraApp() {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var status by remember { mutableStateOf("Camera AIQC · Android") }
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -129,7 +140,7 @@ private fun AIQCCameraApp() {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f; selectedPreset = "Tự nhiên" }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
-                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, onError = { status = it }, modifier = Modifier.weight(1f).fillMaxWidth())
+                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, onVideoReady = { videoCapture = it }, onError = { status = it }, modifier = Modifier.weight(1f).fillMaxWidth())
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Cho phép truy cập camera") }
@@ -157,6 +168,28 @@ private fun AIQCCameraApp() {
                     }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFD6B36A))) {
                         Icon(Icons.Default.CameraAlt, "Chụp ảnh", tint = Color.Black, modifier = Modifier.size(34.dp))
                     }
+                    FilledTonalButton(onClick = {
+                        val current = activeRecording
+                        if (current != null) current.stop() else {
+                            val capture = videoCapture
+                            if (capture == null) { status = "Chế độ video chưa sẵn sàng"; return@FilledTonalButton }
+                            val name = "AIQC_VIDEO_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
+                            val values = ContentValues().apply {
+                                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/CameraAIQC")
+                            }
+                            val output = MediaStoreOutputOptions.Builder(context.contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build()
+                            val started = capture.output.prepareRecording(context, output).start(ContextCompat.getMainExecutor(context)) { event ->
+                                when (event) {
+                                    is VideoRecordEvent.Start -> status = "Đang quay video · tối đa 60 giây"
+                                    is VideoRecordEvent.Finalize -> { activeRecording = null; status = if (event.hasError()) "Lỗi lưu video: ${event.error}" else "Đã lưu video vào Movies/CameraAIQC" }
+                                }
+                            }
+                            activeRecording = started
+                            Handler(Looper.getMainLooper()).postDelayed({ if (activeRecording === started) started.stop() }, 60_000L)
+                        }
+                    }) { Text(if (activeRecording == null) "● Video" else "■ Dừng") }
                     IconButton(onClick = { lens = if (lens == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }) {
                         Icon(Icons.Default.FlipCameraAndroid, "Đổi camera", tint = Color.White)
                     }
@@ -167,7 +200,7 @@ private fun AIQCCameraApp() {
 }
 
 @Composable
-private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(modifier = modifier, factory = { ctx ->
@@ -179,9 +212,12 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onE
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
                 val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
+                val video = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture)
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture, video)
                 onCaptureReady(capture)
+                onVideoReady(video)
             } catch (exception: Exception) { onError("Không thể khởi tạo camera: ${exception.message ?: "thiết bị không hỗ trợ"}") }
         }, ContextCompat.getMainExecutor(context))
     })
