@@ -188,6 +188,16 @@ private fun CameraScreen() {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { ctx -> PreviewView(ctx).also { previewView = it } }
         )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { status = if (english) "Camera mode" else "Chế độ chụp ảnh" }, modifier = Modifier.weight(1f)) {
+                Text(if (english) "CAMERA" else "MÁY ẢNH", color = Color.White)
+            }
+            Button(onClick = { galleryLauncher.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (english) "PHOTO STUDIO" else "CHỈNH ẢNH")
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
