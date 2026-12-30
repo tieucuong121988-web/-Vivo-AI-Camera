@@ -66,6 +66,7 @@ private fun AIQCCameraApp() {
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
+    var contrast by remember { mutableFloatStateOf(1f) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -89,12 +90,16 @@ private fun AIQCCameraApp() {
                 }
                 Spacer(Modifier.height(14.dp))
                 if (selectedBitmap != null) {
-                    val editMatrix = remember(brightness, saturation) {
+                    val editMatrix = remember(brightness, saturation, contrast) {
                         ColorMatrix().apply {
                             setToSaturation(saturation)
-                            values[4] = brightness * 255f
-                            values[9] = brightness * 255f
-                            values[14] = brightness * 255f
+                            values[0] *= contrast
+                            values[6] *= contrast
+                            values[12] *= contrast
+                            val offset = (1f - contrast) * 127.5f + brightness * 255f
+                            values[4] = offset
+                            values[9] = offset
+                            values[14] = offset
                         }
                     }
                     Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
@@ -102,17 +107,19 @@ private fun AIQCCameraApp() {
                     Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -0.5f..0.5f)
                     Text("Màu sắc", color = Color.White)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..2f)
+                    Text("Độ tương phản", color = Color.White)
+                    Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..1.5f)
                     Text("Xem trước chỉnh màu trực tiếp · ảnh gốc chưa bị thay đổi", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
                         val source = selectedBitmap
                         if (source == null) {
                             status = "Chưa có ảnh để lưu"
                         } else {
-                            val saved = saveEditedPhoto(context, source, brightness, saturation)
+                            val saved = saveEditedPhoto(context, source, brightness, saturation, contrast)
                             status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
-                    OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f }) { Text("Quay lại camera") }
+                    OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
                     CameraPreview(lens, onCaptureReady = { imageCapture = it }, modifier = Modifier.weight(1f).fillMaxWidth())
                 } else {
@@ -173,13 +180,17 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, mod
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float): Boolean {
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float): Boolean {
     val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
     val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val values = matrix.array.copyOf()
-    values[4] += brightness * 255f
-    values[9] += brightness * 255f
-    values[14] += brightness * 255f
+    values[0] *= contrast
+    values[6] *= contrast
+    values[12] *= contrast
+    val offset = (1f - contrast) * 127.5f + brightness * 255f
+    values[4] = offset
+    values[9] = offset
+    values[14] = offset
     matrix.set(values)
     val canvas = Canvas(output)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
