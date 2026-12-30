@@ -17,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -72,6 +73,10 @@ private fun AIQCCameraApp() {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var exposureIndex by remember { mutableFloatStateOf(0f) }
+    var flashEnabled by remember { mutableStateOf(false) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
@@ -100,7 +105,7 @@ private fun AIQCCameraApp() {
                         Text("AIQC", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE6C77A))
                         Text("SMART CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
                     }
-                    Text("BETA 0.3.0", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
+                    Text("SMART CAMERA", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(14.dp))
                 if (selectedBitmap != null) {
@@ -140,7 +145,47 @@ private fun AIQCCameraApp() {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f; selectedPreset = "Tự nhiên" }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
-                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, onVideoReady = { videoCapture = it }, onError = { status = it }, modifier = Modifier.weight(1f).fillMaxWidth())
+                    CameraPreview(
+                        lens = lens,
+                        onCaptureReady = { imageCapture = it },
+                        onVideoReady = { videoCapture = it },
+                        onCameraReady = { activeCamera = it },
+                        onError = { status = it },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
+                    val currentCamera = activeCamera
+                    if (currentCamera != null) {
+                        val zoomState = currentCamera.cameraInfo.zoomState.value
+                        val minZoom = zoomState?.minZoomRatio ?: 1f
+                        val maxZoom = (zoomState?.maxZoomRatio ?: 1f).coerceAtLeast(minZoom)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("ZOOM", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            Slider(value = zoomRatio.coerceIn(minZoom, maxZoom), onValueChange = {
+                                zoomRatio = it
+                                currentCamera.cameraControl.setZoomRatio(it)
+                            }, valueRange = minZoom..maxZoom, modifier = Modifier.weight(1f))
+                            Text(String.format(Locale.US, "%.1fx", zoomRatio), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                        val exposureRange = currentCamera.cameraInfo.exposureState.exposureCompensationRange
+                        val lowerExposure = exposureRange.lower
+                        val upperExposure = exposureRange.upper
+                        if (lowerExposure < upperExposure) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("EV", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                Slider(value = exposureIndex.coerceIn(lowerExposure.toFloat(), upperExposure.toFloat()), onValueChange = {
+                                    exposureIndex = it
+                                    currentCamera.cameraControl.setExposureCompensationIndex(it.toInt())
+                                }, valueRange = lowerExposure.toFloat()..upperExposure.toFloat(), modifier = Modifier.weight(1f))
+                                Text(String.format(Locale.US, "%+.0f", exposureIndex), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            FilterChip(selected = flashEnabled, onClick = {
+                                flashEnabled = !flashEnabled
+                                imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+                            }, label = { Text(if (flashEnabled) "Đèn flash bật" else "Đèn flash tắt") })
+                        }
+                    }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Cho phép truy cập camera") }
@@ -200,14 +245,17 @@ private fun AIQCCameraApp() {
 }
 
 @Composable
-private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(modifier = modifier, factory = { ctx ->
         PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }, update = { view ->
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        providerFuture.addListener({
+        // Avoid rebuilding the CameraX session during ordinary Compose recompositions.
+        if (view.getTag(android.R.id.content) != lens) {
+            view.setTag(android.R.id.content, lens)
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
@@ -215,11 +263,13 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onV
                 val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
                 val video = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture, video)
+                val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture, video)
                 onCaptureReady(capture)
                 onVideoReady(video)
+                onCameraReady(camera)
             } catch (exception: Exception) { onError("Không thể khởi tạo camera: ${exception.message ?: "thiết bị không hỗ trợ"}") }
-        }, ContextCompat.getMainExecutor(context))
+            }, ContextCompat.getMainExecutor(context))
+        }
     })
 }
 
