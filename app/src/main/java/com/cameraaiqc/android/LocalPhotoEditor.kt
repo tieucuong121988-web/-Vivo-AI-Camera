@@ -71,14 +71,22 @@ internal fun LocalPhotoEditor(
             OutlinedButton(onClick = { brightness = 0f; contrast = 1.12f; saturation = 0f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Mono" else "Đen trắng") }
             OutlinedButton(onClick = { brightness = 0.03f; contrast = 1.05f; saturation = 0.9f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Soft" else "Dịu") }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            OutlinedButton(onClick = { rotation = (rotation + 270) % 360 }, modifier = Modifier.weight(1f)) { Text(if (english) "Rotate left" else "Xoay trái") }\n            OutlinedButton(onClick = { rotation = (rotation + 90) % 360 }, modifier = Modifier.weight(1f)) { Text(if (english) "Rotate right" else "Xoay phải") }\n        }\n        Text(if (english) "Brightness" else "Độ sáng", color = Color.White)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { rotation = (rotation + 270) % 360 }, modifier = Modifier.weight(1f)) { Text(if (english) "Rotate left" else "Xoay trái") }
+            OutlinedButton(onClick = { rotation = (rotation + 90) % 360 }, modifier = Modifier.weight(1f)) { Text(if (english) "Rotate right" else "Xoay phải") }
+        }
+        Text(if (english) "Brightness" else "Độ sáng", color = Color.White)
         Slider(brightness, { brightness = it }, valueRange = -0.5f..0.5f)
         Text(if (english) "Contrast" else "Tương phản", color = Color.White)
         Slider(contrast, { contrast = it }, valueRange = 0.5f..1.8f)
         Text(if (english) "Saturation" else "Độ bão hòa", color = Color.White)
         Slider(saturation, { saturation = it }, valueRange = 0f..2f)
-        Text(if (english) "Warmth" else "Ấm / lạnh", color = Color.White)\n        Slider(warmth, { warmth = it }, valueRange = -1f..1f)\n        Text(if (english) "Tint" else "Sắc xanh / hồng", color = Color.White)\n        Slider(tint, { tint = it }, valueRange = -1f..1f)\n        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { brightness = 0f; contrast = 1f; saturation = 1f }, modifier = Modifier.weight(1f)) {
+        Text(if (english) "Warmth" else "Ấm / lạnh", color = Color.White)
+        Slider(warmth, { warmth = it }, valueRange = -1f..1f)
+        Text(if (english) "Tint" else "Sắc xanh / hồng", color = Color.White)
+        Slider(tint, { tint = it }, valueRange = -1f..1f)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; tint = 0f; rotation = 0 }, modifier = Modifier.weight(1f)) {
                 Text(if (english) "Reset" else "Đặt lại")
             }
             Button(onClick = {
