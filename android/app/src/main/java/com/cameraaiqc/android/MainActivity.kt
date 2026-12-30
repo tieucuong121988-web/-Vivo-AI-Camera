@@ -31,6 +31,9 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -87,11 +90,42 @@ private fun AIQCCameraApp() {
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var status by remember { mutableStateOf("Camera AIQC · Android") }
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var faceAnalysis by remember { mutableStateOf("Đang chờ ảnh để phân tích khuôn mặt") }
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var selectedPreset by remember { mutableStateOf("Tự nhiên") }
 
+    LaunchedEffect(selectedBitmap) {
+        val bitmap = selectedBitmap
+        if (bitmap == null) {
+            faceAnalysis = "Đang chờ ảnh để phân tích khuôn mặt"
+        } else {
+            faceAnalysis = "Đang phân tích khuôn mặt trên thiết bị…"
+            val options = FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .build()
+            val detector = FaceDetection.getClient(options)
+            detector.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { faces ->
+                    faceAnalysis = if (faces.isEmpty()) {
+                        "Không phát hiện khuôn mặt · ảnh gốc được giữ nguyên"
+                    } else {
+                        val smileScores = faces.mapNotNull { it.smilingProbability }
+                        val smileText = if (smileScores.isNotEmpty()) {
+                            " · chỉ số nụ cười TB ${(smileScores.average() * 100).toInt()}%"
+                        } else ""
+                        "Phát hiện ${faces.size} khuôn mặt · phân tích cục bộ$smileText"
+                    }
+                }
+                .addOnFailureListener {
+                    faceAnalysis = "Chưa thể phân tích khuôn mặt · chỉnh màu vẫn dùng được"
+                }
+                .addOnCompleteListener { detector.close() }
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -125,6 +159,8 @@ private fun AIQCCameraApp() {
                         }
                     }
                     Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
+                    Text(faceAnalysis, color = Color(0xFFD6B36A), style = MaterialTheme.typography.bodySmall)
+                    Text("Phân tích khuôn mặt chạy trực tiếp trên điện thoại; không tải ảnh lên máy chủ.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Text("Bộ lọc nhanh", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selectedPreset == "Tự nhiên", onClick = { selectedPreset = "Tự nhiên"; brightness = 0f; saturation = 1f; contrast = 1f }, label = { Text("Tự nhiên") })
