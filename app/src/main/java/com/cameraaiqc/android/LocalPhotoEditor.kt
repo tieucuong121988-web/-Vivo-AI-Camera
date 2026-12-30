@@ -54,6 +54,13 @@ internal fun LocalPhotoEditor(
             TextButton(onClick = onBack) { Text(if (english) "Back" else "Quay lại", color = Color.White) }
         }
         Image(edited.asImageBitmap(), "Edited photo", Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+        Text(if (english) "QUICK LOOKS" else "MÀU NHANH", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { brightness = 0f; contrast = 1f; saturation = 1f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Natural" else "Tự nhiên") }
+            OutlinedButton(onClick = { brightness = 0.04f; contrast = 1.18f; saturation = 1.35f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Vivid" else "Rực rỡ") }
+            OutlinedButton(onClick = { brightness = 0f; contrast = 1.12f; saturation = 0f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Mono" else "Đen trắng") }
+            OutlinedButton(onClick = { brightness = 0.03f; contrast = 1.05f; saturation = 0.9f }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (english) "Soft" else "Dịu") }
+        }
         Text(if (english) "Brightness" else "Độ sáng", color = Color.White)
         Slider(brightness, { brightness = it }, valueRange = -0.5f..0.5f)
         Text(if (english) "Contrast" else "Tương phản", color = Color.White)
