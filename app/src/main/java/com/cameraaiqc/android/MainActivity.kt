@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
@@ -72,7 +70,6 @@ private fun CameraScreen() {
     var isRecording by remember { mutableStateOf(false) }
     var english by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Camera AIQC • Sẵn sàng") }
-    var online by remember { mutableStateOf(isNetworkAvailable(context)) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val executor: Executor = remember { ContextCompat.getMainExecutor(context) }
 
@@ -137,13 +134,6 @@ private fun CameraScreen() {
             status = (if (english) "Camera error: " else "Lỗi camera: ") + (e.message ?: "")
         }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            online = isNetworkAvailable(context)
-            kotlinx.coroutines.delay(3000)
-        }
-    }
-
     if (!hasPermission) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
@@ -158,8 +148,6 @@ private fun CameraScreen() {
             Column(Modifier.weight(1f)) {
                 Text("CAMERA AIQC", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Text(status, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                Text(if (online) "● " + if (english) "Internet connected" else "Đã kết nối Internet" else "● " + if (english) "Offline – AI unavailable" else "Mất mạng – AI trực tuyến chưa khả dụng",
-                    color = if (online) Color(0xFF80D8A5) else Color(0xFFFFB4AB), style = MaterialTheme.typography.labelSmall)
             }
             TextButton(onClick = { english = !english }) { Text(if (english) "VI" else "EN", color = Color.White) }
             IconButton(onClick = { lens = if (lens == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }) {
@@ -224,10 +212,3 @@ private fun CameraScreen() {
     }
 }
 
-private fun isNetworkAvailable(context: android.content.Context): Boolean {
-    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
-    val network = manager.activeNetwork ?: return false
-    val capabilities = manager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-}
