@@ -24,6 +24,8 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -67,6 +69,7 @@ private fun AIQCCameraApp() {
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
+    var selectedPreset by remember { mutableStateOf("Tự nhiên") }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -86,7 +89,7 @@ private fun AIQCCameraApp() {
                         Text("AIQC", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE6C77A))
                         Text("SMART CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
                     }
-                    Text("BETA 0.1", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
+                    Text("BETA 0.2.1", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(14.dp))
                 if (selectedBitmap != null) {
@@ -101,6 +104,13 @@ private fun AIQCCameraApp() {
                         }
                     }
                     Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
+                    Text("Bộ lọc nhanh", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selectedPreset == "Tự nhiên", onClick = { selectedPreset = "Tự nhiên"; brightness = 0f; saturation = 1f; contrast = 1f }, label = { Text("Tự nhiên") })
+                        FilterChip(selected = selectedPreset == "Rực rỡ", onClick = { selectedPreset = "Rực rỡ"; brightness = 0.04f; saturation = 1.35f; contrast = 1.12f }, label = { Text("Rực rỡ") })
+                        FilterChip(selected = selectedPreset == "Điện ảnh", onClick = { selectedPreset = "Điện ảnh"; brightness = -0.03f; saturation = 0.88f; contrast = 1.25f }, label = { Text("Điện ảnh") })
+                        FilterChip(selected = selectedPreset == "Đen trắng", onClick = { selectedPreset = "Đen trắng"; brightness = 0.02f; saturation = 0f; contrast = 1.18f }, label = { Text("Đen trắng") })
+                    }
                     Text("Độ sáng", color = Color.White)
                     Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -0.5f..0.5f)
                     Text("Màu sắc", color = Color.White)
@@ -117,7 +127,7 @@ private fun AIQCCameraApp() {
                             status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
-                    OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f }) { Text("Quay lại camera") }
+                    OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f; selectedPreset = "Tự nhiên" }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
                     CameraPreview(lens, onCaptureReady = { imageCapture = it }, onError = { status = it }, modifier = Modifier.weight(1f).fillMaxWidth())
                 } else {
