@@ -1,0 +1,1 @@
+# Camera AIQC ProGuard rules
