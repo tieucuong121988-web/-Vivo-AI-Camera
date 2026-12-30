@@ -31,6 +31,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -84,12 +86,20 @@ private fun AIQCCameraApp() {
                 }
                 Spacer(Modifier.height(14.dp))
                 if (selectedBitmap != null) {
-                    Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth())
+                    val editMatrix = remember(brightness, saturation) {
+                        ColorMatrix().apply {
+                            setToSaturation(saturation)
+                            values[4] = brightness * 255f
+                            values[9] = brightness * 255f
+                            values[14] = brightness * 255f
+                        }
+                    }
+                    Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
                     Text("Độ sáng", color = Color.White)
                     Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -0.5f..0.5f)
                     Text("Màu sắc", color = Color.White)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..2f)
-                    Text("Điều chỉnh đã chọn · bản xem trước bộ điều khiển", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Xem trước chỉnh màu trực tiếp · ảnh gốc chưa bị thay đổi", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
                     CameraPreview(lens, onCaptureReady = { imageCapture = it }, modifier = Modifier.weight(1f).fillMaxWidth())
