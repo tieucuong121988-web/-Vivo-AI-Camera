@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.ColorMatrixColorFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -100,6 +103,15 @@ private fun AIQCCameraApp() {
                     Text("Màu sắc", color = Color.White)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..2f)
                     Text("Xem trước chỉnh màu trực tiếp · ảnh gốc chưa bị thay đổi", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = {
+                        val source = selectedBitmap
+                        if (source == null) {
+                            status = "Chưa có ảnh để lưu"
+                        } else {
+                            val saved = saveEditedPhoto(context, source, brightness, saturation)
+                            status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
                     CameraPreview(lens, onCaptureReady = { imageCapture = it }, modifier = Modifier.weight(1f).fillMaxWidth())
@@ -158,4 +170,35 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, mod
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(context))
     })
+}
+
+
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float): Boolean {
+    val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
+    val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
+    val values = matrix.array.copyOf()
+    values[4] += brightness * 255f
+    values[9] += brightness * 255f
+    values[14] += brightness * 255f
+    matrix.set(values)
+    val canvas = Canvas(output)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = ColorMatrixColorFilter(matrix)
+    }
+    canvas.drawBitmap(source, 0f, 0f, paint)
+    val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
+    val valuesToSave = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CameraAIQC")
+    }
+    return try {
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valuesToSave) ?: return false
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            if (!output.compress(Bitmap.CompressFormat.JPEG, 95, stream)) throw IllegalStateException("JPEG encode failed")
+        } ?: throw IllegalStateException("Cannot open output stream")
+        true
+    } catch (_: Exception) { false } finally {
+        output.recycle()
+    }
 }
