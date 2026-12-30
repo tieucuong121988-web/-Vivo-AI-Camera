@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
@@ -17,6 +19,13 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -25,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,10 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,104 +59,174 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CameraScreen() {
     val context = LocalContext.current
+    val activity = context as ComponentActivity
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var recording by remember { mutableStateOf<Recording?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+    var english by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Camera AIQC • Sẵn sàng") }
-    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
-            status = "Lệnh giọng nói: $spoken"
-            Toast.makeText(context, "Đã nhận lệnh. Bộ xử lý AI sẽ được kích hoạt khi tác vụ tương ứng được tích hợp.", Toast.LENGTH_LONG).show()
+    var online by remember { mutableStateOf(isNetworkAvailable(context)) }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    val executor: Executor = remember { ContextCompat.getMainExecutor(context) }
+
+    val takePhoto: () -> Unit = {
+        val current = capture
+        if (current == null) {
+            status = if (english) "Camera is starting" else "Camera đang khởi động"
+        } else {
+            val name = "AIQC_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CameraAIQC")
+            }
+            val options = ImageCapture.OutputFileOptions.Builder(context.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values).build()
+            current.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    status = if (english) "Photo saved to CameraAIQC album" else "Đã lưu ảnh vào album CameraAIQC"
+                    Toast.makeText(context, status, Toast.LENGTH_SHORT).show()
+                }
+                override fun onError(exception: ImageCaptureException) {
+                    status = (if (english) "Capture error: " else "Lỗi chụp ảnh: ") + (exception.message ?: "")
+                }
+            })
         }
     }
 
-    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.lowercase(Locale.ROOT)
+        if (!spoken.isNullOrBlank()) {
+            when {
+                listOf("chụp ảnh", "chụp hình", "take photo", "take a picture").any { spoken.contains(it) } -> takePhoto()
+                listOf("bắt đầu quay", "quay video", "start recording", "record video").any { spoken.contains(it) } -> {
+                    status = if (english) "Tap the video button to start recording" else "Nhấn nút video để bắt đầu quay"
+                }
+                else -> status = (if (english) "Voice command received: " else "Đã nhận lệnh giọng nói: ") + spoken
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+    LaunchedEffect(lens, hasPermission, previewView) {
+        val view = previewView ?: return@LaunchedEffect
+        if (!hasPermission) return@LaunchedEffect
+        try {
+            val provider = suspendCancellableCoroutine<ProcessCameraProvider> { continuation ->
+                val future = ProcessCameraProvider.getInstance(context)
+                future.addListener({ if (continuation.isActive) continuation.resume(future.get()) }, executor)
+            }
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+            val image = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+            val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
+            val video = VideoCapture.withOutput(recorder)
+            provider.unbindAll()
+            provider.bindToLifecycle(activity, CameraSelector.Builder().requireLensFacing(lens).build(), preview, image, video)
+            capture = image
+            videoCapture = video
+            status = if (english) "Camera ready" else "Camera sẵn sàng"
+        } catch (e: Exception) {
+            status = (if (english) "Camera error: " else "Lỗi camera: ") + (e.message ?: "")
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            online = isNetworkAvailable(context)
+            kotlinx.coroutines.delay(3000)
+        }
+    }
 
     if (!hasPermission) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Cấp quyền camera") }
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                Text(if (english) "Grant camera permission" else "Cấp quyền camera")
+            }
         }
         return
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("CAMERA AIQC", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Text(status, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                Text(if (online) "● " + if (english) "Internet connected" else "Đã kết nối Internet" else "● " + if (english) "Offline – AI unavailable" else "Mất mạng – AI trực tuyến chưa khả dụng",
+                    color = if (online) Color(0xFF80D8A5) else Color(0xFFFFB4AB), style = MaterialTheme.typography.labelSmall)
             }
+            TextButton(onClick = { english = !english }) { Text(if (english) "VI" else "EN", color = Color.White) }
             IconButton(onClick = { lens = if (lens == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }) {
-                Icon(Icons.Default.Cameraswitch, contentDescription = "Đổi camera", tint = Color.White)
+                Icon(Icons.Default.Cameraswitch, contentDescription = if (english) "Switch camera" else "Đổi camera", tint = Color.White)
             }
         }
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            factory = { ctx ->
-                val view = PreviewView(ctx)
-                val providerFuture = ProcessCameraProvider.getInstance(ctx)
-                providerFuture.addListener({
-                    val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-                    val imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-                    capture = imageCapture
-                    try {
-                        provider.unbindAll()
-                        provider.bindToLifecycle(context as ComponentActivity, CameraSelector.Builder().requireLensFacing(lens).build(), preview, imageCapture)
-                    } catch (e: Exception) {
-                        status = "Không thể khởi động camera: ${e.message}"
-                    }
-                }, ContextCompat.getMainExecutor(ctx))
-                view
-            },
-            update = { view ->
-                val providerFuture = ProcessCameraProvider.getInstance(context)
-                providerFuture.addListener({
-                    val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-                    val imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-                    capture = imageCapture
-                    try {
-                        provider.unbindAll()
-                        provider.bindToLifecycle(context as ComponentActivity, CameraSelector.Builder().requireLensFacing(lens).build(), preview, imageCapture)
-                    } catch (_: Exception) { status = "Camera không hỗ trợ chế độ đã chọn" }
-                }, ContextCompat.getMainExecutor(context))
-            }
+            factory = { ctx -> PreviewView(ctx).also { previewView = it } }
         )
-        Row(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 26.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Hãy nói yêu cầu của anh")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (english) "en-US" else "vi-VN")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, if (english) "Say a camera command" else "Hãy nói yêu cầu của anh")
                 }
-                try { voiceLauncher.launch(intent) } catch (_: Exception) { Toast.makeText(context, "Thiết bị chưa có dịch vụ nhận dạng giọng nói", Toast.LENGTH_SHORT).show() }
-            }) { Icon(Icons.Default.Mic, contentDescription = "Điều khiển giọng nói", tint = Color.White) }
-            IconButton(onClick = {
-                val current = capture ?: return@IconButton
-                val name = "AIQC_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
-                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CameraAIQC")
+                try { voiceLauncher.launch(intent) } catch (_: Exception) {
+                    Toast.makeText(context, if (english) "Speech recognition unavailable" else "Thiết bị chưa có dịch vụ nhận dạng giọng nói", Toast.LENGTH_SHORT).show()
                 }
-                val options = ImageCapture.OutputFileOptions.Builder(context.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values).build()
-                current.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        status = "Đã lưu ảnh vào Pictures/CameraAIQC"
-                        Toast.makeText(context, "Đã chụp và lưu ảnh", Toast.LENGTH_SHORT).show()
-                    }
-                    override fun onError(exception: ImageCaptureException) {
-                        status = "Lỗi chụp ảnh: ${exception.message}"
-                    }
-                })
-            }, modifier = Modifier.size(76.dp).background(Color.White, CircleShape)) {
-                Icon(Icons.Default.CameraAlt, contentDescription = "Chụp ảnh", tint = Color.Black, modifier = Modifier.size(34.dp))
+            }) { Icon(Icons.Default.Mic, contentDescription = "Voice", tint = Color.White) }
+
+            IconButton(onClick = { takePhoto() }, modifier = Modifier.size(72.dp).background(Color.White, CircleShape)) {
+                Icon(Icons.Default.CameraAlt, contentDescription = if (english) "Take photo" else "Chụp ảnh", tint = Color.Black, modifier = Modifier.size(32.dp))
             }
-            Spacer(Modifier.size(48.dp))
+            IconButton(onClick = {
+                val current = videoCapture
+                if (current == null) return@IconButton
+                if (isRecording) {
+                    recording?.stop()
+                    recording = null
+                    isRecording = false
+                } else {
+                    val name = "AIQC_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.mp4")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/CameraAIQC")
+                    }
+                    val output = MediaStoreOutputOptions.Builder(context.contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build()
+                    try {
+                        recording = current.output.prepareRecording(context, output).start(executor) { event ->
+                            if (event is VideoRecordEvent.Finalize) {
+                                isRecording = false
+                                recording = null
+                                status = if (event.hasError()) {
+                                    (if (english) "Video error: " else "Lỗi video: ") + event.error
+                                } else if (english) "Video saved to CameraAIQC album" else "Đã lưu video vào album CameraAIQC"
+                            }
+                        }
+                        isRecording = true
+                        status = if (english) "Recording video…" else "Đang quay video…"
+                    } catch (e: Exception) {
+                        status = (if (english) "Cannot start video: " else "Không thể quay video: ") + (e.message ?: "")
+                    }
+                }
+            }) {
+                Icon(Icons.Default.Videocam, contentDescription = if (english) "Record video" else "Quay video",
+                    tint = if (isRecording) Color.Red else Color.White, modifier = Modifier.size(30.dp))
+            }
         }
     }
+}
+
+private fun isNetworkAvailable(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
