@@ -1,0 +1,151 @@
+package com.cameraaiqc.android
+
+import android.Manifest
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.FlipCameraAndroid
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.BLACK
+        window.navigationBarColor = android.graphics.Color.BLACK
+        setContent { AIQCCameraApp() }
+    }
+}
+
+@Composable
+private fun AIQCCameraApp() {
+    val context = LocalContext.current
+    var hasPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    var status by remember { mutableStateOf("Camera AIQC · Android") }
+    var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var brightness by remember { mutableFloatStateOf(0f) }
+    var saturation by remember { mutableFloatStateOf(1f) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { selectedBitmap = BitmapFactory.decodeStream(it) }
+                status = if (selectedBitmap != null) "Ảnh đã mở trong Photo Studio" else "Không đọc được ảnh"
+            } catch (_: Exception) { status = "Không thể mở ảnh này" }
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFD6B36A), background = Color(0xFF090A0D), surface = Color(0xFF17191F))) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFF090A0D)) {
+            Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AIQC", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE6C77A))
+                        Text("SMART CAMERA  •  PHOTO STUDIO", style = MaterialTheme.typography.labelSmall, color = Color.LightGray)
+                    }
+                    Text("BETA 0.1", color = Color(0xFFE6C77A), style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.height(14.dp))
+                if (selectedBitmap != null) {
+                    Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth())
+                    Text("Độ sáng", color = Color.White)
+                    Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -0.5f..0.5f)
+                    Text("Màu sắc", color = Color.White)
+                    Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..2f)
+                    Text("Điều chỉnh đã chọn · bản xem trước bộ điều khiển", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f }) { Text("Quay lại camera") }
+                } else if (hasPermission) {
+                    CameraPreview(lens, onCaptureReady = { imageCapture = it }, modifier = Modifier.weight(1f).fillMaxWidth())
+                } else {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Cho phép truy cập camera") }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { galleryLauncher.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, "Mở thư viện", tint = Color.White) }
+                    FilledIconButton(onClick = {
+                        val capture = imageCapture
+                        if (capture == null) { status = "Camera chưa sẵn sàng"; return@FilledIconButton }
+                        val name = "AIQC_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
+                        val values = ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CameraAIQC")
+                        }
+                        val options = ImageCapture.OutputFileOptions.Builder(context.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values).build()
+                        capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(output: ImageCapture.OutputFileResults) { status = "Đã lưu ảnh vào Pictures/CameraAIQC" }
+                            override fun onError(exception: ImageCaptureException) { status = "Lỗi chụp ảnh: ${exception.message ?: "không xác định"}" }
+                        })
+                    }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFD6B36A))) {
+                        Icon(Icons.Default.CameraAlt, "Chụp ảnh", tint = Color.Black, modifier = Modifier.size(34.dp))
+                    }
+                    IconButton(onClick = { lens = if (lens == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }) {
+                        Icon(Icons.Default.FlipCameraAndroid, "Đổi camera", tint = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    AndroidView(modifier = modifier, factory = { ctx ->
+        PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+    }, update = { view ->
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener({
+            try {
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+                val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                provider.unbindAll()
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture)
+                onCaptureReady(capture)
+            } catch (_: Exception) { }
+        }, ContextCompat.getMainExecutor(context))
+    })
+}
