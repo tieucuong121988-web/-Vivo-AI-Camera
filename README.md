@@ -40,3 +40,7 @@ The repository currently contains a legacy Android source archive and an Android
 
 ## Android build
 GitHub Actions builds a debug APK using the Android SDK. Debug artifacts are temporary test builds, not signed production releases. Never commit signing credentials or AI provider master keys to this repository.
+
+
+## Build request
+A fresh Android debug APK build was requested for the current Phase 1 handoff.
