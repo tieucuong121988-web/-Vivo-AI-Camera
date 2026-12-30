@@ -78,6 +78,7 @@ private fun AIQCCameraApp() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var isSavingEdit by remember { mutableStateOf(false) }
+    var showHome by remember { mutableStateOf(true) }
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -134,10 +135,19 @@ private fun AIQCCameraApp() {
             try {
                 context.contentResolver.openInputStream(uri)?.use { selectedBitmap = BitmapFactory.decodeStream(it) }
                 status = if (selectedBitmap != null) "Ảnh đã mở trong Photo Studio" else "Không đọc được ảnh"
+                if (selectedBitmap != null) showHome = false
             } catch (_: Exception) { status = "Không thể mở ảnh này" }
         }
     }
 
+    if (showHome) {
+        MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFD6B36A), background = Color(0xFF090A0D), surface = Color(0xFF17191F))) {
+            AIQCHomeScreen(
+                onOpenCamera = { showHome = false },
+                onOpenGallery = { galleryLauncher.launch("image/*") }
+            )
+        }
+    } else {
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFD6B36A), background = Color(0xFF090A0D), surface = Color(0xFF17191F))) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090A0D)) {
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -313,6 +323,47 @@ private fun AIQCCameraApp() {
                     }
                 }
             }
+        }
+    }
+    }
+}
+
+@Composable
+private fun AIQCHomeScreen(onOpenCamera: () -> Unit, onOpenGallery: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF090A0D)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_aiqc_mark),
+                contentDescription = "Camera AIQC",
+                modifier = Modifier.size(104.dp)
+            )
+            Spacer(Modifier.height(18.dp))
+            Text("CAMERA AIQC", color = Color(0xFFE6C77A), style = MaterialTheme.typography.headlineMedium)
+            Text("AI CAMERA  •  PHOTO STUDIO", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(42.dp))
+            Button(onClick = onOpenCamera, modifier = Modifier.fillMaxWidth().height(58.dp)) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text("MỞ CAMERA", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text("PHOTO STUDIO")
+            }
+            Spacer(Modifier.height(26.dp))
+            Text(
+                "Camera chỉ xin quyền và khởi động khi anh chọn Mở Camera. Ảnh được lưu trên thiết bị.",
+                color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(24.dp))
+            Text("CAMERA AIQC  •  ANDROID", color = Color(0xFF8D794D), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
