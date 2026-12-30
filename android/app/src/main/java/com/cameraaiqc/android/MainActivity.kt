@@ -81,6 +81,7 @@ private fun AIQCCameraApp() {
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
+    var cameraStarted by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
@@ -207,6 +208,15 @@ private fun AIQCCameraApp() {
                     ) { Text(if (isSavingEdit) "Đang xử lý…" else "Lưu ảnh đã chỉnh sửa") }
                     OutlinedButton(onClick = { selectedBitmap = null; brightness = 0f; saturation = 1f; contrast = 1f; selectedPreset = "Tự nhiên" }) { Text("Quay lại camera") }
                 } else if (hasPermission) {
+                    if (!cameraStarted) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("CAMERA AIQC", color = Color(0xFFE6C77A), style = MaterialTheme.typography.titleLarge)
+                                Text("Camera sẽ chỉ khởi động khi anh nhấn nút bên dưới.", color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
+                                Button(onClick = { cameraStarted = true }) { Text("Khởi động camera") }
+                            }
+                        }
+                    } else {
                     CameraPreview(
                         lens = lens,
                         onCaptureReady = { imageCapture = it },
@@ -247,6 +257,7 @@ private fun AIQCCameraApp() {
                                 imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                             }, label = { Text(if (flashEnabled) "Đèn flash bật" else "Đèn flash tắt") })
                         }
+                    }
                     }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
