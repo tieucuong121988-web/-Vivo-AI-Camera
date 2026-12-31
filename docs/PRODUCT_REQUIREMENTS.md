@@ -1,6 +1,6 @@
 # Camera AIQC — Product Requirements Document
 
-Version 1.4 | Current release phase: Android-first
+Version 1.5 | Current release phase: Android-first
 
 ## 1. Vision
 Camera AIQC is a smart camera and photo studio application. The immediate goal is a reliable Android experience with useful portrait, retouching and creative editing tools, first validated on the Vivo V29e 5G running Android 15. Advanced AI models can be added and upgraded through later app updates.
@@ -48,6 +48,23 @@ Open a photo → add an image/logo/sticker/text overlay → move, scale, rotate 
 - Capability-aware controls and graceful permission-denied behavior.
 - Save through MediaStore; import through Android Photo Picker.
 - Portrait capture mode with face/subject segmentation and adjustable background blur where the device and integrated segmentation implementation support it. Keep subject edges natural and provide a normal-photo fallback.
+
+
+### Camera modes and professional controls
+- Provide clearly separated Photo, Portrait/Beauty, Pro/Manual, Night, Video and Time-lapse modes, with each mode exposing only controls supported by the active camera.
+- Pro/Manual controls: exposure compensation, focus mode/manual focus where supported, white balance presets/manual temperature where supported, ISO and shutter speed only when the Camera2/CameraX device capability and capture pipeline support them. Show unavailable controls as unsupported rather than simulating them.
+- Night mode: quality-priority capture in the initial implementation; plan a later multi-frame low-light pipeline with alignment, motion handling, denoising and exposure fusion. Do not market the initial toggle as full computational night photography.
+- Photo aspect ratios and framing: include common 4:3, 16:9, 1:1 and 3:4/9:16 compositions where supported, with composition guides.
+- Time-lapse: record at configurable capture intervals and/or produce accelerated output with stable timestamps, clear duration controls, storage checks and interruption recovery.
+- Video: supported resolution/frame-rate choices, front/rear switching, recording timer, pause/resume where supported, audio permission handling and thermal/storage warnings. 4K capture must be capability-detected; never promise 4K on devices that do not expose it.
+- GPS/location watermark: optional timestamp, date, coordinates and place label overlays. Request location permission only after the user enables this feature; provide a clear preview and privacy notice, and allow location details to be omitted.
+- ID photo: crop to common passport/ID dimensions, background cleanup/replacement only with validated segmentation, print-sheet layout and export. Include a notice that official acceptance requirements vary by country and issuing authority.
+
+### Photo Studio — filters and creative editor
+- Live preview filter families with adjustable intensity; filters must be non-destructive and must not overwrite originals.
+- Editor controls: crop and aspect-ratio presets, rotate, straighten, flip, exposure, highlights/shadows where feasible, contrast, white balance, saturation, sharpness and vignette.
+- Text, sticker, frame and image overlay editing with move, scale, rotate, opacity, visibility, z-order and undo/redo.
+- Export presets at maximum long-edge sizes of 760 px, 1280 px, 2048 px (2K) and 4096 px (4K), preserving aspect ratio. Preserve source dimensions if the source is smaller; 4K export is not equivalent to native 4K sensor capture.
 
 ### Photo Studio — beauty and background
 - Crop, rotate, exposure, contrast, white balance, saturation and color presets.
