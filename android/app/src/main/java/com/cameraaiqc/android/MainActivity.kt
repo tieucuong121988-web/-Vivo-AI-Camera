@@ -214,9 +214,10 @@ private fun AIQCCameraApp() {
                                 val editBrightness = brightness
                                 val editSaturation = saturation
                                 val editContrast = contrast
+                                val editResolution = exportResolution.toInt()
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, exportResolution.toInt())
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editResolution)
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
