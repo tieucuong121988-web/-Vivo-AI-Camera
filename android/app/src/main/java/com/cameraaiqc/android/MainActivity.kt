@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.RectF
 import com.cameraaiqc.android.core.processing.BeautyProcessor
+import com.cameraaiqc.android.core.processing.OverlayComposer
+import com.cameraaiqc.android.core.processing.OverlayLayer
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.ColorMatrixColorFilter
@@ -101,6 +103,8 @@ private fun AIQCCameraApp() {
     var detectedFaceBounds by remember { mutableStateOf<List<RectF>>(emptyList()) }
     var beautySmoothing by remember { mutableFloatStateOf(0.28f) }
     var beautyBrightening by remember { mutableFloatStateOf(0.08f) }
+    var overlayText by remember { mutableStateOf("") }
+    var overlayEnabled by remember { mutableStateOf(false) }
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
@@ -194,6 +198,12 @@ private fun AIQCCameraApp() {
                     Text("Làm sáng nhẹ", color = Color.White)
                     Slider(value = beautyBrightening, onValueChange = { beautyBrightening = it }, valueRange = 0f..0.35f)
                     Text("Hiệu ứng làm đẹp được áp dụng khi xuất ảnh; cần kiểm tra chất lượng trên ảnh thực tế.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Lớp phủ chữ", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(value = overlayText, onValueChange = { overlayText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nhập chữ / watermark") }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = overlayEnabled, onCheckedChange = { overlayEnabled = it })
+                        Text("Thêm chữ vào ảnh khi xuất", color = Color.White)
+                    }
                     Text("Bộ lọc nhanh", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selectedPreset == "Tự nhiên", onClick = { selectedPreset = "Tự nhiên"; brightness = 0f; saturation = 1f; contrast = 1f }, label = { Text("Tự nhiên") })
@@ -231,9 +241,11 @@ private fun AIQCCameraApp() {
                                 val editFaceBounds = detectedFaceBounds.map { RectF(it) }
                                 val editSmoothing = beautySmoothing
                                 val editBrightening = beautyBrightening
+                                val editOverlayText = overlayText.trim()
+                                val addOverlay = overlayEnabled && editOverlayText.isNotEmpty()
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editResolution, editFaceBounds, editSmoothing, editBrightening)
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editResolution, editFaceBounds, editSmoothing, editBrightening, editOverlayText.takeIf { addOverlay })
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
@@ -426,8 +438,9 @@ private fun CameraPreview(lens: Int, nightMode: Boolean, onCaptureReady: (ImageC
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, maxLongEdge: Int, faceBounds: List<RectF>, smoothing: Float, brightening: Float): Boolean {
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, maxLongEdge: Int, faceBounds: List<RectF>, smoothing: Float, brightening: Float, overlayText: String?): Boolean {
     val retouched = if (faceBounds.isNotEmpty() && (smoothing > 0f || brightening > 0f)) BeautyProcessor.retouch(source, faceBounds, smoothing, brightening) else source
+    val composited = if (!overlayText.isNullOrBlank()) OverlayComposer.render(retouched, listOf(OverlayLayer.Text(text = overlayText, centerX = 0.5f, centerY = 0.9f, width = 0.9f, height = 0.1f, textSize = 0.045f, shadow = true, zIndex = 1))) else retouched
     val scale = (maxLongEdge.toFloat() / maxOf(source.width, source.height)).coerceAtMost(1f)
     val outWidth = (source.width * scale).toInt().coerceAtLeast(1)
     val outHeight = (source.height * scale).toInt().coerceAtLeast(1)
@@ -444,7 +457,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(matrix)
     }
-    canvas.drawBitmap(retouched, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
+    canvas.drawBitmap(composited, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
     val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val valuesToSave = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -459,6 +472,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
         true
     } catch (_: Exception) { false } finally {
         output.recycle()
+        if (composited !== retouched) composited.recycle()
         if (retouched !== source) retouched.recycle()
     }
 }
