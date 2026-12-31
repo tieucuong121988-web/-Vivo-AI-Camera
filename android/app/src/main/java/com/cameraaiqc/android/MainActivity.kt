@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
+import com.cameraaiqc.android.core.processing.BeautyProcessor
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.ColorMatrixColorFilter
@@ -96,6 +98,9 @@ private fun AIQCCameraApp() {
     var status by remember { mutableStateOf("Camera AIQC · Android") }
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var faceAnalysis by remember { mutableStateOf("Đang chờ ảnh để phân tích khuôn mặt") }
+    var detectedFaceBounds by remember { mutableStateOf<List<RectF>>(emptyList()) }
+    var beautySmoothing by remember { mutableFloatStateOf(0.28f) }
+    var beautyBrightening by remember { mutableFloatStateOf(0.08f) }
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
@@ -104,6 +109,7 @@ private fun AIQCCameraApp() {
     LaunchedEffect(selectedBitmap) {
         val bitmap = selectedBitmap
         if (bitmap == null) {
+            detectedFaceBounds = emptyList()
             faceAnalysis = "Đang chờ ảnh để phân tích khuôn mặt"
         } else {
             faceAnalysis = "Đang phân tích khuôn mặt trên thiết bị…"
@@ -115,6 +121,7 @@ private fun AIQCCameraApp() {
             val detector = FaceDetection.getClient(options)
             detector.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { faces ->
+                    detectedFaceBounds = faces.map { RectF(it.boundingBox) }
                     faceAnalysis = if (faces.isEmpty()) {
                         "Không phát hiện khuôn mặt · ảnh gốc được giữ nguyên"
                     } else {
@@ -181,6 +188,12 @@ private fun AIQCCameraApp() {
                     Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
                     Text(faceAnalysis, color = Color(0xFFD6B36A), style = MaterialTheme.typography.bodySmall)
                     Text("Phân tích khuôn mặt chạy trực tiếp trên điện thoại; không tải ảnh lên máy chủ.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Làm đẹp chân dung", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Text("Làm mịn da", color = Color.White)
+                    Slider(value = beautySmoothing, onValueChange = { beautySmoothing = it }, valueRange = 0f..0.65f)
+                    Text("Làm sáng nhẹ", color = Color.White)
+                    Slider(value = beautyBrightening, onValueChange = { beautyBrightening = it }, valueRange = 0f..0.35f)
+                    Text("Hiệu ứng làm đẹp được áp dụng khi xuất ảnh; cần kiểm tra chất lượng trên ảnh thực tế.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Text("Bộ lọc nhanh", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selectedPreset == "Tự nhiên", onClick = { selectedPreset = "Tự nhiên"; brightness = 0f; saturation = 1f; contrast = 1f }, label = { Text("Tự nhiên") })
@@ -215,9 +228,12 @@ private fun AIQCCameraApp() {
                                 val editSaturation = saturation
                                 val editContrast = contrast
                                 val editResolution = exportResolution.toInt()
+                                val editFaceBounds = detectedFaceBounds.map { RectF(it) }
+                                val editSmoothing = beautySmoothing
+                                val editBrightening = beautyBrightening
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editResolution)
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editResolution, editFaceBounds, editSmoothing, editBrightening)
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
@@ -410,7 +426,8 @@ private fun CameraPreview(lens: Int, nightMode: Boolean, onCaptureReady: (ImageC
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, maxLongEdge: Int): Boolean {
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, maxLongEdge: Int, faceBounds: List<RectF>, smoothing: Float, brightening: Float): Boolean {
+    val retouched = if (faceBounds.isNotEmpty() && (smoothing > 0f || brightening > 0f)) BeautyProcessor.retouch(source, faceBounds, smoothing, brightening) else source
     val scale = (maxLongEdge.toFloat() / maxOf(source.width, source.height)).coerceAtMost(1f)
     val outWidth = (source.width * scale).toInt().coerceAtLeast(1)
     val outHeight = (source.height * scale).toInt().coerceAtLeast(1)
@@ -427,7 +444,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(matrix)
     }
-    canvas.drawBitmap(source, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
+    canvas.drawBitmap(retouched, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
     val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val valuesToSave = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -442,5 +459,6 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
         true
     } catch (_: Exception) { false } finally {
         output.recycle()
+        if (retouched !== source) retouched.recycle()
     }
 }
