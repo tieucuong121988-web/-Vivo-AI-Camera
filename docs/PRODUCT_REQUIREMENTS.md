@@ -1,22 +1,23 @@
 # Camera AIQC — Product Requirements Document
 
-Version 1.2 | Current release phase: Android-first
+Version 1.3 | Current release phase: Android-first
 
 ## 1. Vision
-Camera AIQC is a smart camera and AI photo enhancement application. The immediate goal is a reliable Android experience with genuinely useful photo processing, first validated on the Vivo V29e 5G running Android 15.
+Camera AIQC is a smart camera and photo studio application. The immediate goal is a reliable Android experience with useful portrait, retouching and creative editing tools, first validated on the Vivo V29e 5G running Android 15. Advanced AI models can be added and upgraded through later app updates.
 
 ## 2. Scope and sequencing
 ### In scope now
 - Native Android application using Kotlin, Jetpack Compose and CameraX.
 - Camera preview, photo capture, supported controls and saving to Android media storage.
 - Photo import, non-destructive editing and export.
-- At least one real AI photo operation integrated and benchmarked on the target device.
+- Phase 1 portrait beauty and background effects using on-device face detection, segmentation and conventional image processing where feasible.
+- Layer-based overlays and compositing.
+- Text, object and person removal only when a compatible inpainting implementation is integrated and quality-validated; do not expose non-working controls.
 - Permission, error, offline, memory and thermal handling.
 
-### Deferred until Android is validated
-- iOS application.
-- AI Video Studio, video editing and video export.
-These features are deferred, not cancelled, and are not blockers for the current Android milestone.
+### Later updates
+- Higher-quality generative AI restoration, object/person/text removal, advanced background generation and other AI models.
+- iOS application and AI Video Studio, after Android is validated.
 
 ## 3. Product principles
 1. Real, testable functionality; no placeholder AI controls represented as complete.
@@ -25,13 +26,17 @@ These features are deferred, not cancelled, and are not blockers for the current
 4. Non-destructive edits; preserve originals and export copies.
 5. Vietnamese-first, accessible and usable on the target mid-range device.
 6. Honest progress, errors and capability limitations.
+7. Clearly distinguish conventional image processing, ML-assisted segmentation and generative AI.
 
 ## 4. Core Android journeys
 ### Capture a photo
-Open camera → grant permission → preview → capture → save to media library → confirm success.
+Open camera → grant permission → preview → select supported portrait/background effect → capture → save to media library → confirm success.
 
 ### Enhance a photo
-Capture or import → analyze → choose a supported edit/AI operation → process → before/after preview → export an edited copy.
+Capture or import → analyze → choose a supported edit → process → before/after preview → export an edited copy.
+
+### Compose with overlays
+Open a photo → add an image/logo/sticker/text overlay → move, scale, rotate and adjust opacity → reorder or remove layers → preview → export a flattened copy while retaining the original.
 
 ## 5. Functional requirements
 ### Smart Camera
@@ -40,13 +45,28 @@ Capture or import → analyze → choose a supported edit/AI operation → proce
 - Flash, zoom, focus and exposure controls where device capability permits.
 - Capability-aware controls and graceful permission-denied behavior.
 - Save through MediaStore; import through Android Photo Picker.
+- Portrait capture mode with face/subject segmentation and adjustable background blur where the device and integrated segmentation implementation support it. Keep subject edges natural and provide a normal-photo fallback.
 
-### Photo Studio
+### Photo Studio — beauty and background
 - Crop, rotate, exposure, contrast, white balance, saturation and color presets.
-- Face/subject detection and segmentation as editing signals, not identity recognition.
-- Natural portrait enhancement with adjustable intensity where supported.
-- Before/after preview and export quality selection.
-- Advanced operations such as background replacement, object removal, denoise and upscale only after actual compatible models/algorithms are integrated and validated.
+- Face detection and landmarks for portrait-aware processing, without identity recognition.
+- Adjustable natural skin softening and subtle face-region brightening.
+- Subject/background segmentation for background blur, background replacement or subject cutout when supported.
+- Before/after preview, undo/reset and export quality selection.
+
+### Photo Studio — remove and repair
+- Remove unwanted objects and people using a validated inpainting or generative fill implementation.
+- Remove text/watermarks only when the selected region can be reconstructed convincingly; do not promise perfect recovery of pixels hidden underneath text.
+- Provide brush/selection controls, mask preview, undo and cancel.
+- Keep processing on-device where practical. If cloud processing is later offered, require an explicit user action and consent before upload.
+- Do not label a simple blur, crop or clone placeholder as reliable object/person/text removal.
+
+### Photo Studio — overlays and layers
+- Add image, transparent PNG, sticker, logo, frame and text overlays.
+- Move, resize, rotate, flip and adjust opacity.
+- Support layer ordering, visibility, deletion and undo.
+- Keep overlay edits non-destructive until export; preserve the original photo.
+- Export a composited image to Pictures/CameraAIQC.
 
 ### AI execution
 - Android task contract and model metadata.
@@ -68,15 +88,16 @@ Capture or import → analyze → choose a supported edit/AI operation → proce
 - App installs and launches on the physical Vivo V29e 5G.
 - Camera preview and photo capture work repeatedly.
 - Captured photos save correctly and can be imported.
-- Basic photo edits export playable/viewable image files without overwriting originals.
-- At least one real AI photo operation is integrated and demonstrated on the target device.
-- AI results are compared against originals and checked for visible defects.
+- Basic photo edits and overlay compositing export viewable image files without overwriting originals.
+- Portrait background blur is available only if segmentation and edge quality pass the device test matrix; otherwise the control is clearly marked unsupported/omitted.
+- Text, object and person removal are exposed only after a real inpainting engine is integrated and validated with representative images.
+- Beauty effects are adjustable and do not visibly damage facial identity or skin texture at normal settings.
 - Processing latency, memory use and thermal behavior are recorded.
 - Permission denial, offline operation and common failures are handled.
 - CI build passes and the exact tested APK is identifiable.
 
 ## 8. Deferred acceptance criteria
-iOS and AI Video Studio will receive separate requirements and test matrices when their development phase is approved.
+Generative AI upgrades, iOS and AI Video Studio will receive separate requirements and test matrices when their development phase is approved.
 
 ## 9. Success metrics
-Camera launch and capture success, image export success, AI quality review, p50/p90 processing latency, peak memory, thermal-abort rate, crash-free sessions and user acceptance.
+Camera launch and capture success, image export success, portrait edge quality, retouching quality, removal artifact rate, overlay interaction reliability, p50/p90 processing latency, peak memory, thermal-abort rate, crash-free sessions and user acceptance.
