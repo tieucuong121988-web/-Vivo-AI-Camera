@@ -88,6 +88,8 @@ private fun AIQCCameraApp() {
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var exposureIndex by remember { mutableFloatStateOf(0f) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var nightMode by remember { mutableStateOf(false) }
+    var exportResolution by remember { mutableStateOf("1280") }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
@@ -192,6 +194,13 @@ private fun AIQCCameraApp() {
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..2f)
                     Text("Độ tương phản", color = Color.White)
                     Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0.5f..1.5f)
+                    Text("Độ phân giải xuất ảnh", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("760", "1280", "2048", "4096").forEach { size ->
+                            FilterChip(selected = exportResolution == size, onClick = { exportResolution = size }, label = { Text(when (size) { "2048" -> "2K"; "4096" -> "4K"; else -> size }) })
+                        }
+                    }
+                    Text("Giới hạn cạnh dài tối đa; giữ nguyên tỷ lệ ảnh. Không phóng lớn ảnh gốc nhỏ hơn.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Text("Xem trước chỉnh màu trực tiếp · ảnh gốc chưa bị thay đổi", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Button(
                         enabled = !isSavingEdit,
@@ -207,7 +216,7 @@ private fun AIQCCameraApp() {
                                 val editContrast = contrast
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast)
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, exportResolution.toInt())
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
@@ -229,6 +238,7 @@ private fun AIQCCameraApp() {
                     } else {
                     CameraPreview(
                         lens = lens,
+                        nightMode = nightMode,
                         onCaptureReady = { imageCapture = it },
                         onVideoReady = { videoCapture = it },
                         onCameraReady = { activeCamera = it },
@@ -369,21 +379,22 @@ private fun AIQCHomeScreen(onOpenCamera: () -> Unit, onOpenGallery: () -> Unit) 
 }
 
 @Composable
-private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(lens: Int, nightMode: Boolean, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(modifier = modifier, factory = { ctx ->
         PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }, update = { view ->
         // Avoid rebuilding the CameraX session during ordinary Compose recompositions.
-        if (view.getTag(android.R.id.content) != lens) {
-            view.setTag(android.R.id.content, lens)
+        val sessionKey = lens * 10 + if (nightMode) 1 else 0
+        if (view.getTag(android.R.id.content) != sessionKey) {
+            view.setTag(android.R.id.content, sessionKey)
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-                val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                val capture = ImageCapture.Builder().setCaptureMode(if (nightMode) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
                 val video = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
@@ -398,8 +409,11 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onV
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float): Boolean {
-    val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, maxLongEdge: Int): Boolean {
+    val scale = (maxLongEdge.toFloat() / maxOf(source.width, source.height)).coerceAtMost(1f)
+    val outWidth = (source.width * scale).toInt().coerceAtLeast(1)
+    val outHeight = (source.height * scale).toInt().coerceAtLeast(1)
+    val output = try { Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
     val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val values = matrix.array.copyOf()
     for (index in intArrayOf(0, 1, 2, 5, 6, 7, 10, 11, 12)) values[index] *= contrast
@@ -412,7 +426,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(matrix)
     }
-    canvas.drawBitmap(source, 0f, 0f, paint)
+    canvas.drawBitmap(source, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
     val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val valuesToSave = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
