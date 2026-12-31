@@ -1,6 +1,6 @@
 # Camera AIQC — Product Requirements Document
 
-Version 1.3 | Current release phase: Android-first
+Version 1.4 | Current release phase: Android-first
 
 ## 1. Vision
 Camera AIQC is a smart camera and photo studio application. The immediate goal is a reliable Android experience with useful portrait, retouching and creative editing tools, first validated on the Vivo V29e 5G running Android 15. Advanced AI models can be added and upgraded through later app updates.
@@ -41,6 +41,8 @@ Open a photo → add an image/logo/sticker/text overlay → move, scale, rotate 
 ## 5. Functional requirements
 ### Smart Camera
 - CameraX preview and photo capture.
+- Night capture preference that selects CameraX quality-priority capture mode; true multi-frame night fusion is a later enhancement and must not be claimed unless implemented and validated.
+- Photo export size profiles with maximum long-edge targets of 760 px, 1280 px, 2048 px (2K) and 4096 px (4K), preserving aspect ratio and never upscaling a smaller source.
 - Front/rear camera switching.
 - Flash, zoom, focus and exposure controls where device capability permits.
 - Capability-aware controls and graceful permission-denied behavior.
