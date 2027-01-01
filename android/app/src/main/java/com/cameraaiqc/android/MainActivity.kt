@@ -455,9 +455,9 @@ private fun AIQCHomeScreen(onOpenCamera: () -> Unit, onOpenGallery: () -> Unit) 
 private fun CameraPreview(
     lens: Int,
     nightMode: Boolean,
-    onCaptureReady: (ImageCapture) -> Unit,
-    onVideoReady: (VideoCapture<Recorder>) -> Unit,
-    onCameraReady: (Camera) -> Unit,
+    onCaptureReady: (ImageCapture?) -> Unit,
+    onVideoReady: (VideoCapture<Recorder>?) -> Unit,
+    onCameraReady: (Camera?) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -547,7 +547,9 @@ private fun CameraPreview(
                         // The lifecycle may already have released the use cases.
                     }
                 }
-                onCaptureReady(null as ImageCapture)
+                onCaptureReady(null)
+                onVideoReady(null)
+                onCameraReady(null)
             }
         }
     }
