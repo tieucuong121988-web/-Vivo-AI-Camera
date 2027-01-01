@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.ColorMatrixColorFilter
@@ -32,6 +33,9 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import com.cameraaiqc.android.core.processing.ColorLutProcessor
+import com.cameraaiqc.android.core.processing.BeautyProcessor
+import com.cameraaiqc.android.core.processing.OverlayComposer
+import com.cameraaiqc.android.core.processing.OverlayLayer
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
@@ -89,12 +93,19 @@ private fun AIQCCameraApp() {
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var exposureIndex by remember { mutableFloatStateOf(0f) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var nightMode by remember { mutableStateOf(false) }
+    var exportResolution by remember { mutableStateOf("2048") }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var lens by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var status by remember { mutableStateOf("Camera AIQC · Android") }
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var faceAnalysis by remember { mutableStateOf("Đang chờ ảnh để phân tích khuôn mặt") }
+    var detectedFaceBounds by remember { mutableStateOf<List<RectF>>(emptyList()) }
+    var beautySmoothing by remember { mutableFloatStateOf(0.28f) }
+    var beautyBrightening by remember { mutableFloatStateOf(0.08f) }
+    var overlayText by remember { mutableStateOf("") }
+    var overlayEnabled by remember { mutableStateOf(false) }
     var brightness by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
@@ -105,6 +116,7 @@ private fun AIQCCameraApp() {
     LaunchedEffect(selectedBitmap) {
         val bitmap = selectedBitmap
         if (bitmap == null) {
+            detectedFaceBounds = emptyList()
             faceAnalysis = "Đang chờ ảnh để phân tích khuôn mặt"
         } else {
             faceAnalysis = "Đang phân tích khuôn mặt trên thiết bị…"
@@ -116,6 +128,7 @@ private fun AIQCCameraApp() {
             val detector = FaceDetection.getClient(options)
             detector.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { faces ->
+                    detectedFaceBounds = faces.map { RectF(it.boundingBox) }
                     faceAnalysis = if (faces.isEmpty()) {
                         "Không phát hiện khuôn mặt · ảnh gốc được giữ nguyên"
                     } else {
@@ -208,6 +221,25 @@ private fun AIQCCameraApp() {
                     Image((lutPreview ?: selectedBitmap!!).asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa với LUT", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
                     Text(faceAnalysis, color = Color(0xFFD6B36A), style = MaterialTheme.typography.bodySmall)
                     Text("Phân tích khuôn mặt chạy trực tiếp trên điện thoại; không tải ảnh lên máy chủ.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Làm đẹp chân dung", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Text("Làm mịn da", color = Color.White)
+                    Slider(value = beautySmoothing, onValueChange = { beautySmoothing = it }, valueRange = 0f..0.65f)
+                    Text("Làm sáng nhẹ", color = Color.White)
+                    Slider(value = beautyBrightening, onValueChange = { beautyBrightening = it }, valueRange = 0f..0.35f)
+                    Text("Chỉnh sửa cục bộ theo vùng khuôn mặt đã phát hiện.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Watermark / chữ trên ảnh", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(value = overlayText, onValueChange = { overlayText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nhập chữ hoặc watermark") }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = overlayEnabled, onCheckedChange = { overlayEnabled = it })
+                        Text("Thêm chữ khi xuất ảnh", color = Color.White)
+                    }
+                    Text("Độ phân giải xuất ảnh", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("1280", "2048", "4096").forEach { size ->
+                            FilterChip(selected = exportResolution == size, onClick = { exportResolution = size }, label = { Text(when (size) { "2048" -> "2K"; "4096" -> "4K"; else -> "HD" }) })
+                        }
+                    }
+                    Text("Giới hạn cạnh dài; giữ tỷ lệ ảnh và không phóng lớn ảnh gốc.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Text("AIQC 3D LUT · Màu điện ảnh", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Tự nhiên", "Rực rỡ", "Điện ảnh", "Hoàng hôn", "Teal & Orange", "Hoài cổ", "Đen trắng").forEach { look ->
@@ -246,9 +278,14 @@ private fun AIQCCameraApp() {
                                     else -> ColorLutProcessor.Look.NATURAL
                                 }
                                 val editStrength = lutStrength
+                                val editResolution = exportResolution.toInt()
+                                val editFaceBounds = detectedFaceBounds.map { RectF(it) }
+                                val editSmoothing = beautySmoothing
+                                val editBrightening = beautyBrightening
+                                val editOverlay = overlayText.trim().takeIf { overlayEnabled && it.isNotEmpty() }
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editLook, editStrength)
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editLook, editStrength, editResolution, editFaceBounds, editSmoothing, editBrightening, editOverlay)
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
@@ -270,6 +307,7 @@ private fun AIQCCameraApp() {
                     } else {
                     CameraPreview(
                         lens = lens,
+                        nightMode = nightMode,
                         onCaptureReady = { imageCapture = it },
                         onVideoReady = { videoCapture = it },
                         onCameraReady = { activeCamera = it },
@@ -302,11 +340,15 @@ private fun AIQCCameraApp() {
                                 Text(String.format(Locale.US, "%+.0f", exposureIndex), color = Color.White, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = flashEnabled, onClick = {
                                 flashEnabled = !flashEnabled
                                 imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                             }, label = { Text(if (flashEnabled) "Đèn flash bật" else "Đèn flash tắt") })
+                            FilterChip(selected = nightMode, onClick = {
+                                nightMode = !nightMode
+                                status = if (nightMode) "Ưu tiên chất lượng chụp thiếu sáng · không phải ghép đa khung" else "Đã tắt ưu tiên chụp thiếu sáng"
+                            }, label = { Text(if (nightMode) "Đêm: bật" else "Chụp đêm") })
                         }
                     }
                     }
@@ -410,21 +452,22 @@ private fun AIQCHomeScreen(onOpenCamera: () -> Unit, onOpenGallery: () -> Unit) 
 }
 
 @Composable
-private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(lens: Int, nightMode: Boolean, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(modifier = modifier, factory = { ctx ->
         PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }, update = { view ->
         // Avoid rebuilding the CameraX session during ordinary Compose recompositions.
-        if (view.getTag(android.R.id.content) != lens) {
-            view.setTag(android.R.id.content, lens)
+        val sessionKey = lens * 10 + if (nightMode) 1 else 0
+        if (view.getTag(android.R.id.content) != sessionKey) {
+            view.setTag(android.R.id.content, sessionKey)
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-                val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                val capture = ImageCapture.Builder().setCaptureMode(if (nightMode) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
                 val video = VideoCapture.withOutput(recorder)
                 provider.unbindAll()
@@ -439,9 +482,19 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onV
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, look: ColorLutProcessor.Look, strength: Float): Boolean {
-    val graded = try { ColorLutProcessor.apply(source, look, strength) } catch (_: Exception) { return false }
-    val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { if (graded !== source) graded.recycle(); return false }
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, look: ColorLutProcessor.Look, strength: Float, maxLongEdge: Int, faceBounds: List<RectF>, smoothing: Float, brightening: Float, overlayText: String?): Boolean {
+    val retouched = try {
+        if (faceBounds.isNotEmpty() && (smoothing > 0f || brightening > 0f)) BeautyProcessor.retouch(source, faceBounds, smoothing, brightening) else source.copy(Bitmap.Config.ARGB_8888, true)
+    } catch (_: Exception) { return false }
+    val composited = try {
+        if (!overlayText.isNullOrBlank()) OverlayComposer.render(retouched, listOf(OverlayLayer.Text(text = overlayText, centerX = 0.5f, centerY = 0.9f, width = 0.9f, height = 0.1f, textSize = 0.045f, shadow = true, zIndex = 1))) else retouched
+    } catch (_: Exception) { if (retouched !== source) retouched.recycle(); return false }
+    val scale = (maxLongEdge.toFloat() / maxOf(source.width, source.height)).coerceAtMost(1f)
+    val outWidth = (source.width * scale).toInt().coerceAtLeast(1)
+    val outHeight = (source.height * scale).toInt().coerceAtLeast(1)
+
+    val graded = try { ColorLutProcessor.apply(composited, look, strength) } catch (_: Exception) { if (composited !== retouched) composited.recycle(); if (retouched !== source) retouched.recycle(); return false }
+    val output = try { Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888) } catch (_: Exception) { graded.recycle(); if (composited !== retouched) composited.recycle(); if (retouched !== source) retouched.recycle(); return false }
     val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val values = matrix.array.copyOf()
     for (index in intArrayOf(0, 1, 2, 5, 6, 7, 10, 11, 12)) values[index] *= contrast
@@ -454,7 +507,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(matrix)
     }
-    canvas.drawBitmap(graded, 0f, 0f, paint)
+    canvas.drawBitmap(graded, null, android.graphics.Rect(0, 0, outWidth, outHeight), paint)
     val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val valuesToSave = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -469,6 +522,8 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
         true
     } catch (_: Exception) { false } finally {
         output.recycle()
-        if (graded !== source) graded.recycle()
+        graded.recycle()
+        if (composited !== retouched) composited.recycle()
+        if (retouched !== source) retouched.recycle()
     }
 }
