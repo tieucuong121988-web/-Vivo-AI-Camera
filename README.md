@@ -46,3 +46,9 @@ GitHub Actions builds a debug APK using the Android SDK. Debug artifacts are tem
 
 ## Build request
 A fresh Android debug APK build was requested for the current Phase 1 handoff.
+
+
+## Android color processing
+- Photo Studio includes a local 3D LUT engine with Natural, Vivid, Cinematic, Golden Hour, Teal & Orange, Vintage and Monochrome looks.
+- LUT intensity is adjustable from 0–100%; preview uses a bounded proxy and export replays the same recipe on the source.
+- This feature is deterministic local color processing, not generative AI. LOG/HDR and graded video are not claimed by this implementation.
