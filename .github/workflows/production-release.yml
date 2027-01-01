@@ -80,7 +80,9 @@ jobs:
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          apksigner verify --verbose "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+test -n "$APKSIGNER" || { echo "ERROR: apksigner not found"; exit 1; }
+"$APKSIGNER" verify --verbose "$APK"
 
       - name: Upload signed release artifacts
         uses: actions/upload-artifact@v4
