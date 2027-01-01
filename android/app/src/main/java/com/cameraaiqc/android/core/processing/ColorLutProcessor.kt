@@ -19,24 +19,26 @@ object ColorLutProcessor {
         if (look == Look.NATURAL || strength <= 0f) return source.copy(Bitmap.Config.ARGB_8888, true)
         val amount = strength.coerceIn(0f, 1f)
         val cube = buildCube(look)
-        val input = IntArray(source.width * source.height)
-        val output = IntArray(input.size)
-        source.getPixels(input, 0, source.width, 0, 0, source.width, source.height)
-        for (i in input.indices) {
-            val pixel = input[i]
-            val r = ((pixel shr 16) and 255) / 255f
-            val g = ((pixel shr 8) and 255) / 255f
-            val b = (pixel and 255) / 255f
-            val mapped = sample(cube, r, g, b)
-            val rr = mix(r, mapped.r, amount)
-            val gg = mix(g, mapped.g, amount)
-            val bb = mix(b, mapped.b, amount)
-            output[i] = (pixel and -0x1000000) or
-                (rr * 255f).roundToInt().coerceIn(0, 255) shl 16 or
-                ((gg * 255f).roundToInt().coerceIn(0, 255) shl 8) or
-                (bb * 255f).roundToInt().coerceIn(0, 255)
+        val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        // Row-sized buffers avoid allocating multiple full-resolution IntArrays on large photos.
+        val inputRow = IntArray(source.width)
+        val outputRow = IntArray(source.width)
+        for (y in 0 until source.height) {
+            source.getPixels(inputRow, 0, source.width, 0, y, source.width, 1)
+            for (x in 0 until source.width) {
+                val pixel = inputRow[x]
+                val r = ((pixel shr 16) and 255) / 255f
+                val g = ((pixel shr 8) and 255) / 255f
+                val b = (pixel and 255) / 255f
+                val mapped = sample(cube, r, g, b)
+                val rr = (mix(r, mapped.r, amount) * 255f).roundToInt().coerceIn(0, 255)
+                val gg = (mix(g, mapped.g, amount) * 255f).roundToInt().coerceIn(0, 255)
+                val bb = (mix(b, mapped.b, amount) * 255f).roundToInt().coerceIn(0, 255)
+                outputRow[x] = (pixel and -0x1000000) or (rr shl 16) or (gg shl 8) or bb
+            }
+            result.setPixels(outputRow, 0, source.width, 0, y, source.width, 1)
         }
-        return Bitmap.createBitmap(output, source.width, source.height, Bitmap.Config.ARGB_8888)
+        return result
     }
 
     private fun buildCube(look: Look): Array<Rgb> {
