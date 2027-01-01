@@ -46,3 +46,16 @@ GitHub Actions builds a debug APK using the Android SDK. Debug artifacts are tem
 
 ## Build request
 A fresh Android debug APK build was requested for the current Phase 1 handoff.
+
+
+## Android color processing
+- Photo Studio includes a local 3D LUT engine with Natural, Vivid, Cinematic, Golden Hour, Teal & Orange, Vintage and Monochrome looks.
+- LUT intensity is adjustable from 0–100%; preview uses a bounded proxy and export replays the same recipe on the source.
+- This feature is deterministic local color processing, not generative AI. LOG/HDR and graded video are not claimed by this implementation.
+
+
+## Android compatibility
+- Minimum supported Android API level: 26 (Android 8.0); this includes Android 14 (API 34), Android 15 (API 35), and later Android releases.
+- Compile SDK: 35; target SDK: 35.
+- Camera features depend on the camera hardware and CameraX-supported device capabilities. Unsupported hardware features are not advertised as available.
+- Release acceptance still requires a signed release APK, signature verification, and real-device smoke tests on representative Android 14 and Android 15 devices.
