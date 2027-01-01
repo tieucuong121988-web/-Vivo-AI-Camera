@@ -31,6 +31,7 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.cameraaiqc.android.core.processing.ColorLutProcessor
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
@@ -98,6 +99,8 @@ private fun AIQCCameraApp() {
     var saturation by remember { mutableFloatStateOf(1f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var selectedPreset by remember { mutableStateOf("Tự nhiên") }
+    var lutStrength by remember { mutableFloatStateOf(0.75f) }
+    var lutPreview by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(selectedBitmap) {
         val bitmap = selectedBitmap
@@ -129,6 +132,32 @@ private fun AIQCCameraApp() {
                 .addOnCompleteListener { detector.close() }
         }
     }
+    LaunchedEffect(selectedBitmap, selectedPreset, lutStrength) {
+        val source = selectedBitmap
+        if (source == null) {
+            lutPreview = null
+        } else {
+            val look = when (selectedPreset) {
+                "Rực rỡ" -> ColorLutProcessor.Look.VIVID
+                "Điện ảnh" -> ColorLutProcessor.Look.CINEMATIC
+                "Hoàng hôn" -> ColorLutProcessor.Look.GOLDEN_HOUR
+                "Teal & Orange" -> ColorLutProcessor.Look.TEAL_ORANGE
+                "Hoài cổ" -> ColorLutProcessor.Look.VINTAGE
+                "Đen trắng" -> ColorLutProcessor.Look.MONOCHROME
+                else -> ColorLutProcessor.Look.NATURAL
+            }
+            val preview = withContext(Dispatchers.Default) {
+                val scale = (1280f / maxOf(source.width, source.height)).coerceAtMost(1f)
+                val proxy = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true) else source
+                val rendered = ColorLutProcessor.apply(proxy, look, lutStrength)
+                if (proxy !== source) proxy.recycle()
+                rendered
+            }
+            lutPreview?.takeIf { it !== source }?.recycle()
+            lutPreview = preview
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -176,16 +205,18 @@ private fun AIQCCameraApp() {
                             values[14] = offset
                         }
                     }
-                    Image(selectedBitmap!!.asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
+                    Image((lutPreview ?: selectedBitmap!!).asImageBitmap(), contentDescription = "Ảnh đang chỉnh sửa với LUT", modifier = Modifier.weight(1f).fillMaxWidth(), colorFilter = ColorFilter.colorMatrix(editMatrix))
                     Text(faceAnalysis, color = Color(0xFFD6B36A), style = MaterialTheme.typography.bodySmall)
                     Text("Phân tích khuôn mặt chạy trực tiếp trên điện thoại; không tải ảnh lên máy chủ.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                    Text("Bộ lọc nhanh", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Text("AIQC 3D LUT · Màu điện ảnh", color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = selectedPreset == "Tự nhiên", onClick = { selectedPreset = "Tự nhiên"; brightness = 0f; saturation = 1f; contrast = 1f }, label = { Text("Tự nhiên") })
-                        FilterChip(selected = selectedPreset == "Rực rỡ", onClick = { selectedPreset = "Rực rỡ"; brightness = 0.04f; saturation = 1.35f; contrast = 1.12f }, label = { Text("Rực rỡ") })
-                        FilterChip(selected = selectedPreset == "Điện ảnh", onClick = { selectedPreset = "Điện ảnh"; brightness = -0.03f; saturation = 0.88f; contrast = 1.25f }, label = { Text("Điện ảnh") })
-                        FilterChip(selected = selectedPreset == "Đen trắng", onClick = { selectedPreset = "Đen trắng"; brightness = 0.02f; saturation = 0f; contrast = 1.18f }, label = { Text("Đen trắng") })
+                        listOf("Tự nhiên", "Rực rỡ", "Điện ảnh", "Hoàng hôn", "Teal & Orange", "Hoài cổ", "Đen trắng").forEach { look ->
+                            FilterChip(selected = selectedPreset == look, onClick = { selectedPreset = look }, label = { Text(look) })
+                        }
                     }
+                    Text("Cường độ LUT · ${(lutStrength * 100).toInt()}%", color = Color.White)
+                    Slider(value = lutStrength, onValueChange = { lutStrength = it }, valueRange = 0f..1f)
+                    Text("0% giữ màu gốc · 100% áp dụng toàn bộ phong cách màu", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     Text("Độ sáng", color = Color.White)
                     Slider(value = brightness, onValueChange = { brightness = it }, valueRange = -0.5f..0.5f)
                     Text("Màu sắc", color = Color.White)
@@ -205,9 +236,19 @@ private fun AIQCCameraApp() {
                                 val editBrightness = brightness
                                 val editSaturation = saturation
                                 val editContrast = contrast
+                                val editLook = when (selectedPreset) {
+                                    "Rực rỡ" -> ColorLutProcessor.Look.VIVID
+                                    "Điện ảnh" -> ColorLutProcessor.Look.CINEMATIC
+                                    "Hoàng hôn" -> ColorLutProcessor.Look.GOLDEN_HOUR
+                                    "Teal & Orange" -> ColorLutProcessor.Look.TEAL_ORANGE
+                                    "Hoài cổ" -> ColorLutProcessor.Look.VINTAGE
+                                    "Đen trắng" -> ColorLutProcessor.Look.MONOCHROME
+                                    else -> ColorLutProcessor.Look.NATURAL
+                                }
+                                val editStrength = lutStrength
                                 coroutineScope.launch {
                                     val saved = withContext(Dispatchers.IO) {
-                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast)
+                                        saveEditedPhoto(context, source, editBrightness, editSaturation, editContrast, editLook, editStrength)
                                     }
                                     isSavingEdit = false
                                     status = if (saved) "Đã lưu ảnh chỉnh sửa vào Pictures/CameraAIQC" else "Không thể lưu ảnh chỉnh sửa"
@@ -398,8 +439,9 @@ private fun CameraPreview(lens: Int, onCaptureReady: (ImageCapture) -> Unit, onV
 }
 
 
-private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float): Boolean {
-    val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { return false }
+private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, brightness: Float, saturation: Float, contrast: Float, look: ColorLutProcessor.Look, strength: Float): Boolean {
+    val graded = try { ColorLutProcessor.apply(source, look, strength) } catch (_: Exception) { return false }
+    val output = try { Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888) } catch (_: Exception) { if (graded !== source) graded.recycle(); return false }
     val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val values = matrix.array.copyOf()
     for (index in intArrayOf(0, 1, 2, 5, 6, 7, 10, 11, 12)) values[index] *= contrast
@@ -412,7 +454,7 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(matrix)
     }
-    canvas.drawBitmap(source, 0f, 0f, paint)
+    canvas.drawBitmap(graded, 0f, 0f, paint)
     val name = "AIQC_EDIT_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
     val valuesToSave = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -427,5 +469,6 @@ private fun saveEditedPhoto(context: android.content.Context, source: Bitmap, br
         true
     } catch (_: Exception) { false } finally {
         output.recycle()
+        if (graded !== source) graded.recycle()
     }
 }
