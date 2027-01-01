@@ -22,11 +22,10 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.AIQC_RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.AIQC_RELEASE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.AIQC_RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.AIQC_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Required GitHub Actions secret is missing: ${name}"
               exit 1
@@ -71,7 +70,7 @@ jobs:
         env:
           AIQC_KEYSTORE_PATH: ${{ runner.temp }}/aiqc-signing/release.jks
           AIQC_KEYSTORE_PASSWORD: ${{ secrets.AIQC_RELEASE_KEYSTORE_PASSWORD }}
-          AIQC_KEY_ALIAS: ${{ secrets.AIQC_RELEASE_KEY_ALIAS }}
+          AIQC_KEY_ALIAS: cameraaiqc
           AIQC_KEY_PASSWORD: ${{ secrets.AIQC_RELEASE_KEY_PASSWORD }}
         run: gradle -p android --no-daemon clean assembleRelease bundleRelease
 
