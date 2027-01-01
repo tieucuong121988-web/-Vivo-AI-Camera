@@ -340,11 +340,15 @@ private fun AIQCCameraApp() {
                                 Text(String.format(Locale.US, "%+.0f", exposureIndex), color = Color.White, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = flashEnabled, onClick = {
                                 flashEnabled = !flashEnabled
                                 imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                             }, label = { Text(if (flashEnabled) "Đèn flash bật" else "Đèn flash tắt") })
+                            FilterChip(selected = nightMode, onClick = {
+                                nightMode = !nightMode
+                                status = if (nightMode) "Ưu tiên chất lượng chụp thiếu sáng · không phải ghép đa khung" else "Đã tắt ưu tiên chụp thiếu sáng"
+                            }, label = { Text(if (nightMode) "Đêm: bật" else "Chụp đêm") })
                         }
                     }
                     }
