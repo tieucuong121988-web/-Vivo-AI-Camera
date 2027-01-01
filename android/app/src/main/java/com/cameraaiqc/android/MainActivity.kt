@@ -452,33 +452,105 @@ private fun AIQCHomeScreen(onOpenCamera: () -> Unit, onOpenGallery: () -> Unit) 
 }
 
 @Composable
-private fun CameraPreview(lens: Int, nightMode: Boolean, onCaptureReady: (ImageCapture) -> Unit, onVideoReady: (VideoCapture<Recorder>) -> Unit, onCameraReady: (Camera) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPreview(
+    lens: Int,
+    nightMode: Boolean,
+    onCaptureReady: (ImageCapture) -> Unit,
+    onVideoReady: (VideoCapture<Recorder>) -> Unit,
+    onCameraReady: (Camera) -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    AndroidView(modifier = modifier, factory = { ctx ->
-        PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-    }, update = { view ->
-        // Avoid rebuilding the CameraX session during ordinary Compose recompositions.
-        val sessionKey = lens * 10 + if (nightMode) 1 else 0
-        if (view.getTag(android.R.id.content) != sessionKey) {
-            view.setTag(android.R.id.content, sessionKey)
-            val providerFuture = ProcessCameraProvider.getInstance(context)
-            providerFuture.addListener({
-            try {
-                val provider = providerFuture.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-                val capture = ImageCapture.Builder().setCaptureMode(if (nightMode) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-                val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD)).build()
-                val video = VideoCapture.withOutput(recorder)
-                provider.unbindAll()
-                val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lens).build(), preview, capture, video)
-                onCaptureReady(capture)
-                onVideoReady(video)
-                onCameraReady(camera)
-            } catch (exception: Exception) { onError("Không thể khởi tạo camera: ${exception.message ?: "thiết bị không hỗ trợ"}") }
-            }, ContextCompat.getMainExecutor(context))
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            PreviewView(ctx).apply {
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                previewView = this
+            }
+        },
+        update = { view ->
+            if (previewView !== view) previewView = view
         }
-    })
+    )
+
+    DisposableEffect(previewView, lens, nightMode, lifecycleOwner) {
+        val view = previewView
+        if (view == null) {
+            onDispose { }
+        } else {
+            var disposed = false
+            var boundProvider: ProcessCameraProvider? = null
+            var boundPreview: Preview? = null
+            var boundCapture: ImageCapture? = null
+            var boundVideo: VideoCapture<Recorder>? = null
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+
+            providerFuture.addListener({
+                if (disposed) return@addListener
+                try {
+                    val provider = providerFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = view.surfaceProvider
+                    }
+                    val capture = ImageCapture.Builder()
+                        .setCaptureMode(
+                            if (nightMode) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                            else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                        )
+                        .build()
+                    val recorder = Recorder.Builder()
+                        .setQualitySelector(QualitySelector.from(Quality.HD))
+                        .build()
+                    val video = VideoCapture.withOutput(recorder)
+                    val selector = CameraSelector.Builder()
+                        .requireLensFacing(lens)
+                        .build()
+
+                    provider.unbindAll()
+                    val camera = provider.bindToLifecycle(
+                        lifecycleOwner, selector, preview, capture, video
+                    )
+                    if (disposed) {
+                        provider.unbind(preview, capture, video)
+                    } else {
+                        boundProvider = provider
+                        boundPreview = preview
+                        boundCapture = capture
+                        boundVideo = video
+                        onCaptureReady(capture)
+                        onVideoReady(video)
+                        onCameraReady(camera)
+                    }
+                } catch (exception: Exception) {
+                    if (!disposed) {
+                        onError("Không thể khởi tạo camera: ${exception.message ?: "thiết bị không hỗ trợ"}")
+                    }
+                }
+            }, ContextCompat.getMainExecutor(context))
+
+            onDispose {
+                disposed = true
+                val provider = boundProvider
+                val preview = boundPreview
+                val capture = boundCapture
+                val video = boundVideo
+                if (provider != null && preview != null && capture != null && video != null) {
+                    try {
+                        provider.unbind(preview, capture, video)
+                    } catch (_: Exception) {
+                        // The lifecycle may already have released the use cases.
+                    }
+                }
+                onCaptureReady(null as ImageCapture)
+            }
+        }
+    }
 }
 
 
