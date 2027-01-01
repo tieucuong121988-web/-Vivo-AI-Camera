@@ -34,6 +34,7 @@ These items are deferred, not cancelled. They are not blockers for the current A
 - [Camera AIQC visual design system](docs/AIQC_DESIGN_SYSTEM.md)
 - [AIQC Intelligence / AI Studio specification](docs/AIQC_AI_STUDIO_SPEC.md)
 - [AIQC LOG & Cinematic Color Engine specification](docs/LOG_CINEMATIC_COLOR_ENGINE.md)
+- [2027 Production Launch Readiness Plan](docs/RELEASE_READINESS_2027.md)
 - [Original AIQC vector brand mark](branding/aiqc-logo.svg)
 
 ## Build status and limitations
